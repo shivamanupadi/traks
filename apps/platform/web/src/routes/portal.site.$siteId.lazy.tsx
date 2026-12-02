@@ -10,6 +10,7 @@ import {
   Check,
   Zap,
   Trash2,
+  ArrowRightLeft,
   BookmarkPlus,
   Globe,
 } from 'lucide-react';
@@ -83,6 +84,7 @@ import {
 } from '@traks/shared';
 import { useCollectUrl } from '@/lib/config';
 import { ShareDialog } from '@/components/sites/ShareDialog';
+import { useWorkspace } from '@/lib/workspace';
 
 // Auto-poll only 'today' - it's served live from the site's Durable Object
 // (millisecond queries, zero ingest delay), so a 15s poll gives a live feel
@@ -414,6 +416,114 @@ function EditSiteModal({
           </Button>
           <Button onClick={save} isLoading={updateSite.isPending} className="text-[13px] px-5">
             Save changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MoveSiteModal({
+  open,
+  onOpenChange,
+  site,
+  siteId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  site: { name: string; workspaceId: string | null } | null;
+  siteId: string;
+}): ReactElement {
+  const queryClient = useQueryClient();
+  const { workspaces, setCurrentId } = useWorkspace();
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  // Only workspaces the caller owns can take the site in.
+  const targets = workspaces.filter(w => w.role === 'owner' && w.id !== site?.workspaceId);
+  const fromName = workspaces.find(w => w.id === site?.workspaceId)?.name;
+  const target = targets.find(w => w.id === targetId) ?? null;
+
+  useEffect(() => {
+    if (open) {
+      setTargetId(null);
+      setError('');
+    }
+  }, [open]);
+
+  const moveSite = useMutation({
+    mutationFn: async () => api.moveSite(siteId, targetId!),
+    onSuccess: () => {
+      // Follow the site: the dashboard now belongs to the destination.
+      setCurrentId(targetId!);
+      queryClient.invalidateQueries({ queryKey: ['site', siteId] });
+      queryClient.invalidateQueries({ queryKey: ['sites'] });
+      queryClient.invalidateQueries({ queryKey: ['workspaces'] });
+      onOpenChange(false);
+    },
+    onError: (err: Error) => setError(err.message),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onClose={() => onOpenChange(false)} className="max-w-md">
+        <DialogHeader>
+          <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center mb-3">
+            <ArrowRightLeft className="w-5 h-5 text-foreground" strokeWidth={1.7} />
+          </div>
+          <DialogTitle>Move {site?.name || 'this site'}</DialogTitle>
+          <DialogDescription>
+            The site keeps its analytics, tracking key, goals, funnels and segments. Who can see it
+            changes: members and API tokens of{' '}
+            {fromName ? <strong>{fromName}</strong> : 'its current workspace'} lose access, and
+            those of the new workspace gain it.
+          </DialogDescription>
+        </DialogHeader>
+
+        <DialogBody>
+          {targets.length === 0 ? (
+            <p className="text-[13px] text-[#3D3B4F]">
+              You need another workspace you own. Create one from the workspace switcher, then come
+              back here.
+            </p>
+          ) : (
+            <div className="space-y-2" role="radiogroup" aria-label="Destination workspace">
+              {targets.map(w => (
+                <button
+                  key={w.id}
+                  role="radio"
+                  aria-checked={w.id === targetId}
+                  onClick={() => {
+                    setTargetId(w.id);
+                    setError('');
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-[14px] cursor-pointer shadow-[inset_0_0_0_1px_#e6e5ea]',
+                    w.id === targetId && 'shadow-[inset_0_0_0_1.5px_#3D3B4F]'
+                  )}
+                >
+                  <span className="font-medium text-[#3D3B4F]">{w.name}</span>
+                  <span className="text-[12px] text-[#B5B0AA]">
+                    {w.siteCount} {w.siteCount === 1 ? 'site' : 'sites'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {error && <p className="mt-3 text-[13px] text-[#e07a5f]">{error}</p>}
+        </DialogBody>
+
+        <DialogFooter className="border-t border-[#e6e5ea]/50 mx-6 px-0 pb-5 pt-4">
+          <Button variant="ghost" onClick={() => onOpenChange(false)} className="text-[13px]">
+            Cancel
+          </Button>
+          <Button
+            onClick={() => moveSite.mutate()}
+            disabled={!target}
+            isLoading={moveSite.isPending}
+            className="text-[13px] px-5"
+          >
+            {target ? `Move to ${target.name}` : 'Move site'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1136,6 +1246,7 @@ export function SiteDashboard({
   const [editOpen, setEditOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   // Add/edit goal form: null = closed, { goal: null } = add (optionally
@@ -1825,6 +1936,13 @@ export function SiteDashboard({
                       className="w-44 rounded-2xl bg-white border-none shadow-float"
                     >
                       <DropdownMenuItem
+                        onClick={() => setMoveOpen(true)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-[13px] cursor-pointer"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" />
+                        Move to workspace
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
                         onClick={() => setDeleteOpen(true)}
                         className="flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-[#e5484d] focus:text-[#e5484d] focus:bg-red-50 cursor-pointer"
                       >
@@ -2292,6 +2410,13 @@ export function SiteDashboard({
             domain={site?.domain}
             funnel={funnelForm?.funnel ?? null}
             draft={funnelForm?.draft}
+          />
+
+          <MoveSiteModal
+            open={moveOpen}
+            onOpenChange={setMoveOpen}
+            site={site ? { name: site.name, workspaceId: site.workspaceId ?? null } : null}
+            siteId={siteId}
           />
 
           <DeleteSiteModal

@@ -177,6 +177,11 @@ export const siteSharingSchema = z
   })
   .refine(v => Object.values(v).some(x => x !== undefined), 'Nothing to update');
 
+/** Move a site into another workspace the caller owns. */
+export const moveSiteSchema = z.object({
+  workspaceId: z.string().min(1).max(64),
+});
+
 /** Bulk "apply this timezone to sites", scoped to one workspace when given. */
 export const allSitesTimezoneSchema = z.object({
   timezone: timezoneSchema,

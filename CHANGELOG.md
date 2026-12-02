@@ -6,6 +6,10 @@ ships separately and is not listed here.
 
 ## Unreleased
 
+### Added
+
+- Move a site to another workspace from the site's More menu. The site keeps its analytics, tracking key, goals, funnels, segments and share link. Members and API tokens of the old workspace lose access straight away, and those of the new workspace gain it. You need to be an owner of both workspaces. To give an API token access to just one site, create a workspace for it, move the site there and create the token in that workspace.
+
 ## 0.1.48 - 2026-11-04
 
 ### Fixed

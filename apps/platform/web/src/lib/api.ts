@@ -230,6 +230,15 @@ export const api = {
     return res.json();
   },
 
+  async moveSite(siteId: string, workspaceId: string): Promise<any> {
+    const res = await client.api.sites[':id'].move.$post({
+      param: { id: siteId },
+      json: { workspaceId },
+    });
+    await assertOk(res);
+    return res.json();
+  },
+
   async deleteSite(siteId: string): Promise<any> {
     const res = await client.api.sites[':id'].$delete({ param: { id: siteId } });
     await assertOk(res);

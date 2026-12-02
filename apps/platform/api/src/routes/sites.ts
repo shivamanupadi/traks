@@ -11,8 +11,9 @@ import {
   createGoalSchema,
   createFunnelSchema,
   createSegmentSchema,
+  moveSiteSchema,
 } from '@traks/shared';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, sessionOnly } from '../middleware/auth';
 import { sites, apiKeys, goals, funnels, segments, users } from '../db/schema';
 import {
   siteAccessFilter,
@@ -255,6 +256,43 @@ export const sitesRoute = app
 
     const [updated] = await db.select().from(sites).where(eq(sites.id, siteId));
 
+    return c.json({ data: updated });
+  })
+
+  // Move a site into another workspace. The caller must be able to remove it
+  // from its current workspace (site:delete) and add it to the destination
+  // (site:create) - in practice, owner of both. Everything the site owns
+  // (keys, goals, funnels, segments, events, live DO, share link) is keyed by
+  // site id, so the move is this one column. Access follows the workspace:
+  // the old workspace's members and tokens lose the site on the spot.
+  // Session only: a workspace-bound token must never carry a site out of
+  // the one workspace it is scoped to.
+  .post('/:id/move', sessionOnly, requireAuth, validate('json', moveSiteSchema), async c => {
+    const userId = c.get('userId')!;
+    const siteId = c.req.param('id');
+    const { workspaceId } = c.req.valid('json');
+    const db = c.get('db')!;
+
+    const source = await checkManage(db, userId, siteId, 'delete');
+    if (!source.ok) return c.json({ error: source.error }, source.status);
+
+    const [current] = await db
+      .select({ workspaceId: sites.workspaceId })
+      .from(sites)
+      .where(eq(sites.id, siteId));
+    if (current?.workspaceId === workspaceId) {
+      return c.json({ error: 'The site is already in that workspace' }, 400);
+    }
+
+    const membership = await getMembership(db, workspaceId, userId);
+    if (!membership) return c.json({ error: 'Workspace not found' }, 404);
+    if (!roleAllows(membership.role, { site: ['create'] })) {
+      return c.json({ error: 'Only owners of the destination workspace can move sites in' }, 403);
+    }
+
+    await db.update(sites).set({ workspaceId, updatedAt: new Date() }).where(eq(sites.id, siteId));
+
+    const [updated] = await db.select().from(sites).where(eq(sites.id, siteId));
     return c.json({ data: updated });
   })
 

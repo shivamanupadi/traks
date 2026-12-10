@@ -76,7 +76,7 @@ function SharePage(): ReactElement {
       </header>
 
       {site ? (
-        <SiteDashboard siteId={siteId} search={search} shared={site} />
+        <SiteDashboard key={siteId} siteId={siteId} search={search} shared={site} />
       ) : siteQ.isPending ? (
         <div className="py-24 text-center text-[14px] text-[#9B9590]">Loading…</div>
       ) : (

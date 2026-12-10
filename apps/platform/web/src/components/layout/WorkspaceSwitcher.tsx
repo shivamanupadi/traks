@@ -1,5 +1,6 @@
-import { useState, type ReactElement } from 'react';
+import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Check, ChevronDown, Layers, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,8 +26,14 @@ import { FieldError } from '@/components/ui/field-error';
 import { requiredTextError } from '@traks/shared';
 import { useWorkspace } from '@/lib/workspace';
 
+const isSitePath = (pathname: string): boolean => pathname.startsWith('/portal/site/');
+
 export function WorkspaceSwitcher(): ReactElement | null {
   const { workspaces, current, setCurrentId } = useWorkspace();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const switchSeqRef = useRef(0);
   const [createOpen, setCreateOpen] = useState(false);
 
   // Only the instance owner can create workspaces (server-enforced too).
@@ -36,6 +43,55 @@ export function WorkspaceSwitcher(): ReactElement | null {
     staleTime: 5 * 60_000,
   });
   const canCreate = !!(meData as any)?.data?.isInstanceOwner;
+
+  const handleSelectWorkspace = useCallback(
+    async (nextId: string): Promise<void> => {
+      if (nextId === current?.id) return;
+
+      const seq = ++switchSeqRef.current;
+      setCurrentId(nextId);
+
+      if (!isSitePath(router.state.location.pathname)) return;
+
+      try {
+        const res = await queryClient.fetchQuery({
+          queryKey: ['sites', nextId],
+          queryFn: () => api.getSites(nextId),
+        });
+
+        if (seq !== switchSeqRef.current || !isSitePath(router.state.location.pathname)) return;
+
+        const sites = ((res as { data?: { id: string }[] } | undefined)?.data ?? []) as {
+          id: string;
+        }[];
+
+        if (sites.length === 1) {
+          void navigate({
+            to: '/portal/site/$siteId',
+            params: { siteId: sites[0].id },
+            search: {},
+          });
+        } else {
+          void navigate({ to: '/portal/sites' });
+        }
+      } catch {
+        if (seq !== switchSeqRef.current || !isSitePath(router.state.location.pathname)) return;
+        void navigate({ to: '/portal/sites' });
+      }
+    },
+    [current?.id, setCurrentId, router, queryClient, navigate]
+  );
+
+  const handleWorkspaceCreated = useCallback(
+    (newId: string): void => {
+      switchSeqRef.current += 1;
+      setCurrentId(newId);
+      if (isSitePath(router.state.location.pathname)) {
+        void navigate({ to: '/portal/sites' });
+      }
+    },
+    [setCurrentId, router, navigate]
+  );
 
   if (!current) return null;
 
@@ -61,7 +117,7 @@ export function WorkspaceSwitcher(): ReactElement | null {
           {workspaces.map(ws => (
             <DropdownMenuItem
               key={ws.id}
-              onClick={() => setCurrentId(ws.id)}
+              onClick={() => void handleSelectWorkspace(ws.id)}
               className="flex items-center gap-3 px-4 py-2.5 cursor-pointer"
             >
               <span className="min-w-0 flex-1">
@@ -93,7 +149,7 @@ export function WorkspaceSwitcher(): ReactElement | null {
       <CreateWorkspaceDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={setCurrentId}
+        onCreated={handleWorkspaceCreated}
       />
     </>
   );

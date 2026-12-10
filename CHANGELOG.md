@@ -6,6 +6,10 @@ ships separately and is not listed here.
 
 ## Unreleased
 
+### Fixed
+
+- Switching workspaces while viewing a site dashboard now leaves the previous workspace's site: it opens the new workspace's site directly when there is only one, or takes you to the sites list when there are zero or multiple sites. Opening a site by bookmark or browser Back/Forward also keeps the header workspace in sync.
+
 ## 0.1.48 - 2026-11-04
 
 ### Fixed

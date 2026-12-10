@@ -82,6 +82,7 @@ import {
   MAX_PROP_FILTERS,
 } from '@traks/shared';
 import { useCollectUrl } from '@/lib/config';
+import { useWorkspace } from '@/lib/workspace';
 import { ShareDialog } from '@/components/sites/ShareDialog';
 
 // Auto-poll only 'today' - it's served live from the site's Durable Object
@@ -452,6 +453,7 @@ function DeleteSiteModal({
       queryClient.removeQueries({ queryKey: ['site', siteId] });
       queryClient.removeQueries({ queryKey: ['site-analytics', siteId] });
       queryClient.invalidateQueries({ queryKey: ['sites'] });
+      queryClient.invalidateQueries({ queryKey: ['workspaces'] });
       onOpenChange(false);
       navigate({ to: '/portal/sites' });
     },
@@ -981,7 +983,53 @@ function SegmentsMenu({
 function SiteAnalyticsPage(): ReactElement {
   const { siteId } = Route.useParams();
   const search = Route.useSearch();
-  return <SiteDashboard siteId={siteId} search={search} />;
+  const { workspaces, current, setCurrentId } = useWorkspace();
+
+  const { data: siteData } = useQuery({
+    queryKey: ['site', siteId],
+    queryFn: () => api.getSite(siteId),
+    staleTime: 300_000,
+  });
+  const siteWorkspaceId = (siteData as { data?: { workspaceId?: string | null } } | undefined)?.data
+    ?.workspaceId;
+
+  // Keep the header workspace in sync when arriving at a site via bookmark or
+  // browser Back/Forward, without interfering if the user explicitly switches
+  // workspaces while still on this site.
+  const syncStateRef = useRef<{
+    siteId: string;
+    initialWorkspaceId: string | undefined;
+    done: boolean;
+  }>({ siteId, initialWorkspaceId: current?.id, done: false });
+
+  if (syncStateRef.current.siteId !== siteId) {
+    syncStateRef.current = { siteId, initialWorkspaceId: current?.id, done: false };
+  }
+
+  useEffect(() => {
+    const state = syncStateRef.current;
+    if (state.done) return;
+
+    if (state.initialWorkspaceId === undefined && current?.id) {
+      state.initialWorkspaceId = current.id;
+    } else if (
+      state.initialWorkspaceId !== undefined &&
+      current?.id &&
+      current.id !== state.initialWorkspaceId
+    ) {
+      state.done = true;
+      return;
+    }
+
+    if (!siteWorkspaceId || !workspaces.some(w => w.id === siteWorkspaceId)) return;
+
+    state.done = true;
+    if (current?.id !== siteWorkspaceId) {
+      setCurrentId(siteWorkspaceId);
+    }
+  }, [siteId, siteWorkspaceId, workspaces, current?.id, setCurrentId]);
+
+  return <SiteDashboard key={siteId} siteId={siteId} search={search} />;
 }
 
 /**

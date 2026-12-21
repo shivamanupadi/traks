@@ -6,6 +6,10 @@ ships separately and is not listed here.
 
 ## Unreleased
 
+### Fixed
+
+- Stats for every period except Today could stop loading weeks after the token stored for table maintenance stopped working. Cloudflare kept reporting that token as present, so the instance's daily check missed it. The check now asks Cloudflare whether the stored token still works, replaces it with the instance's own token if it doesn't, and retries every hour if the repair fails. A token that works is left as it is.
+
 ## 0.1.48 - 2026-11-04
 
 ### Fixed

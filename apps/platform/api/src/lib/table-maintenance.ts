@@ -27,7 +27,7 @@ import type { Bindings } from '../types';
  */
 
 /** Bumped when the job gains a step, so updated instances run it at once. */
-const KV_DONE = 'maint:v2';
+const KV_DONE = 'maint:v3';
 /** S3 continuation token when a backlog spans several runs. */
 const KV_CURSOR = 'maint:metadata:cursor';
 const DONE_TTL = 24 * 60 * 60;
@@ -54,9 +54,13 @@ export async function runTableMaintenance(env: Bindings, table: string): Promise
   try {
     const result = await maintain(env, table);
     if (result.complete) {
-      await env.R2SQL_CACHE.put(KV_DONE, new Date().toISOString(), { expirationTtl: DONE_TTL });
+      // A catalog that could not be repaired is retried hourly, not daily.
+      await env.R2SQL_CACHE.put(KV_DONE, result.catalogOk ? new Date().toISOString() : 'failed', {
+        expirationTtl: result.catalogOk ? DONE_TTL : FAIL_TTL,
+      });
     }
-    console.log(`[maintenance] ${JSON.stringify(result)}`);
+    const log = result.catalogOk ? console.log : console.error;
+    log(`[maintenance] ${JSON.stringify(result)}`);
   } catch (err) {
     console.error('[maintenance] failed:', err instanceof Error ? err.message : err);
     await env.R2SQL_CACHE.put(KV_DONE, 'failed', { expirationTtl: FAIL_TTL }).catch(() => {});
@@ -69,8 +73,14 @@ interface MaintenanceConfigs {
       compaction?: { state?: string };
       snapshot_expiration?: { state?: string };
     };
+    /** Only says a credential is stored: a deleted token still reads 'present'. */
     credential_status?: string;
   };
+}
+
+/** Result of Cloudflare actually trying the stored credential. */
+interface CredentialProbe {
+  result?: { status?: 'valid' | 'invalid' | 'absent' };
 }
 
 /**
@@ -78,7 +88,8 @@ interface MaintenanceConfigs {
  * per-commit manifests - without it a table passes R2 SQL's 5000-manifest
  * scan limit within days and 7D/30D stop loading), snapshot expiration, and
  * the stored credential both of them run with. The wizard sets these, but
- * older wizards swallowed failures, so the instance re-checks and repairs.
+ * older wizards swallowed failures and a stored token can be revoked later,
+ * so the instance re-checks and repairs. A working credential is never replaced.
  * Settings that are already enabled are left as the owner configured them.
  */
 async function ensureCatalogMaintenance(
@@ -86,9 +97,12 @@ async function ensureCatalogMaintenance(
   bucket: string,
   token: string
 ): Promise<string[]> {
-  const url = `https://api.cloudflare.com/client/v4/accounts/${account}/r2-catalog/${encodeURIComponent(bucket)}`;
+  const api = `https://api.cloudflare.com/client/v4/accounts/${account}`;
+  const catalog = `/r2-catalog/${encodeURIComponent(bucket)}`;
+  // Same catalog under its current name; only this one can probe the credential.
+  const basin = `/basin-catalog/${encodeURIComponent(bucket)}`;
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-    const res = await fetch(url + path, {
+    const res = await fetch(api + path, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
@@ -98,28 +112,49 @@ async function ensureCatalogMaintenance(
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(`r2-catalog ${method} ${path} ${res.status}: ${text.slice(0, 200)}`);
+      throw new Error(`${method} ${path} ${res.status}: ${text.slice(0, 200)}`);
     }
     return (await res.json()) as T;
   };
-  const { result } = await call<MaintenanceConfigs>('GET', '/maintenance-configs');
+  const probe = async (): Promise<string | undefined> =>
+    (await call<CredentialProbe>('GET', `${basin}/credential/status`)).result?.status;
+
+  const { result } = await call<MaintenanceConfigs>('GET', `${catalog}/maintenance-configs`);
   const cfg = result?.maintenance_config ?? {};
   const fixed: string[] = [];
-  if (result?.credential_status !== 'present') {
-    await call('POST', '/credential', { token });
+  // If the probe is unavailable, fall back to whether a credential is stored.
+  const status = await probe().catch((err: unknown) => {
+    console.warn(
+      '[maintenance] credential probe failed:',
+      err instanceof Error ? err.message : err
+    );
+    return undefined;
+  });
+  const replaceCredential = status
+    ? status === 'invalid' || status === 'absent'
+    : result?.credential_status !== 'present';
+  if (replaceCredential) {
+    await call('POST', `${catalog}/credential`, { token });
     fixed.push('credential');
   }
   if (cfg.compaction?.state !== 'enabled') {
-    await call('POST', '/maintenance-configs', {
+    await call('POST', `${catalog}/maintenance-configs`, {
       compaction: { state: 'enabled', target_size_mb: 128 },
     });
     fixed.push('compaction');
   }
   if (cfg.snapshot_expiration?.state !== 'enabled') {
-    await call('POST', '/maintenance-configs', {
+    await call('POST', `${catalog}/maintenance-configs`, {
       snapshot_expiration: { state: 'enabled', max_snapshot_age: '2d', min_snapshots_to_keep: 5 },
     });
     fixed.push('snapshot_expiration');
+  }
+  // Checked last, so a bad credential doesn't keep the settings from being repaired.
+  if (replaceCredential && status) {
+    const after = await probe();
+    if (after !== 'valid') {
+      throw new Error(`credential is still ${after} after storing R2_SQL_TOKEN`);
+    }
   }
   return fixed;
 }
@@ -128,6 +163,7 @@ async function maintain(
   env: Bindings,
   table: string
 ): Promise<{
+  catalogOk: boolean;
   catalogFixed: string[] | string;
   propsSet: boolean;
   deleted: number;
@@ -139,8 +175,12 @@ async function maintain(
 
   // 0. Catalog maintenance. Its own failure (e.g. a hand-made token without
   // catalog edit) is reported, not fatal: metadata pruning still runs.
+  let catalogOk = true;
   const catalogFixed = await ensureCatalogMaintenance(account, bucket, token).catch(
-    (err: unknown) => `failed: ${err instanceof Error ? err.message : String(err)}`
+    (err: unknown) => {
+      catalogOk = false;
+      return `failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
   );
 
   const [namespace, name] = table.split('.');
@@ -183,7 +223,13 @@ async function maintain(
 
   if (next) await env.R2SQL_CACHE.put(KV_CURSOR, next, { expirationTtl: DONE_TTL });
   else await env.R2SQL_CACHE.delete(KV_CURSOR);
-  return { catalogFixed, propsSet: missing.length > 0, deleted: victims.length, complete: !next };
+  return {
+    catalogOk,
+    catalogFixed,
+    propsSet: missing.length > 0,
+    deleted: victims.length,
+    complete: !next,
+  };
 }
 
 /* ── Iceberg REST catalog ─────────────────────────────────────── */

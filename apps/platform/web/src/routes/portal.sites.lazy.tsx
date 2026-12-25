@@ -1,24 +1,23 @@
-import { useState, useMemo, useRef, type ReactElement } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { Plus, Globe, Search, X, RefreshCw } from 'lucide-react';
+import { Plus, Search, X, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import { sitesQuery } from '@/lib/queries';
 import { useWorkspace } from '@/lib/workspace';
 import { SiteTile } from '@/components/sites/SiteTile';
-import { AddSiteWizard } from '@/components/sites/AddSiteWizard';
 import { SiteSortMenu, SITE_SORT_NAMES, type SiteSort } from '@/components/sites/SiteSortMenu';
+
+const AddSiteWizard = lazy(() =>
+  import('@/components/sites/AddSiteWizard').then(m => ({ default: m.AddSiteWizard }))
+);
 
 export const Route = createLazyFileRoute('/portal/sites')({
   component: SitesPage,
 });
 
-const TILE_COLORS = [
-  { deep: '#3D3B4F', pastel: '#C9C8D4' },
-  { deep: '#6b8ead', pastel: '#b8cbd9' },
-  { deep: '#e07a5f', pastel: '#f2b5a4' },
-];
 const PAGE_SIZE = 6;
 // The batch stats endpoint caps a request at 100 sites.
 const MAX_BATCH_SITES = 100;
@@ -51,11 +50,7 @@ function SitesPage(): ReactElement {
     isFetching,
     isError,
     refetch,
-  } = useQuery({
-    queryKey: ['sites', workspace?.id],
-    queryFn: () => api.getSites(workspace!.id),
-    enabled: !!workspace,
-  });
+  } = useQuery(sitesQuery(workspace?.id));
 
   const isLoading = sitesLoading || workspaceLoading || !workspace;
   const isWorkspaceOwner = workspace?.role === 'owner';
@@ -123,18 +118,13 @@ function SitesPage(): ReactElement {
   const visibleSites = sortedSites.slice(0, visibleCount);
   const hasMore = sortedSites.length > visibleCount;
 
-  // Track tiles already rendered so only new ones animate in
-  const renderedIdsRef = useRef(new Set<string>());
-
   // Reset pagination when search changes
   const handleSearchChange = (value: string): void => {
-    renderedIdsRef.current.clear();
     setSearch(value);
     setVisibleCount(PAGE_SIZE);
   };
 
   const handleSortChange = (value: SiteSort): void => {
-    renderedIdsRef.current.clear();
     setSort(value);
     setVisibleCount(PAGE_SIZE);
     try {
@@ -150,163 +140,145 @@ function SitesPage(): ReactElement {
     void queryClient.invalidateQueries({ queryKey: ['stats', 'batch'] });
   };
 
+  const count = allSites.length;
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      {/* Page header: on phones the controls drop to their own row, with
-          search taking the slack and Refresh shrinking to its icon. */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-4 sm:mb-8">
-        <div>
-          <h1 className="text-[26px] font-bold text-[#3D3B4F] tracking-[-0.02em]">Your Sites</h1>
-          <p className="mt-1 text-[14px] text-[#9B9590]">
-            {workspace ? `Sites in ${workspace.name}` : 'Select a site to view its analytics'}
-          </p>
+    <>
+      <div className="mb-[26px] flex flex-wrap items-end gap-x-5 gap-y-4">
+        <div className="min-w-0 flex-[1_1_300px]">
+          <p className="mb-[5px] min-h-[20px] truncate text-soft">{workspace?.name}</p>
+          <h1>
+            {isLoading || count === 0 ? 'Sites' : `${count} ${count === 1 ? 'site' : 'sites'}`}
+          </h1>
         </div>
-        <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:gap-3">
-          {!isLoading && allSites.length > 0 && (
-            <div className="relative min-w-0 flex-1 sm:flex-none">
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          {count > 0 && (
+            <div className="relative max-sm:flex-1">
               <Search
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#B5B0AA]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint"
                 strokeWidth={1.8}
               />
               <Input
-                placeholder="Search sites..."
+                aria-label="Find a site"
+                placeholder="Find a site"
                 value={search}
                 onChange={e => handleSearchChange(e.target.value)}
-                className="pl-10 pr-9 rounded-full h-10 w-full text-[14px] sm:w-56"
+                className="h-[38px] w-full pl-9 pr-9 sm:w-[200px]"
               />
               {search && (
                 <button
                   onClick={() => handleSearchChange('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B5B0AA] hover:text-[#3D3B4F] transition-colors"
+                  aria-label="Clear"
+                  className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center text-faint hover:text-ink"
                 >
-                  <X className="w-4 h-4" strokeWidth={1.8} />
+                  <X className="h-4 w-4" strokeWidth={1.8} />
                 </button>
               )}
             </div>
           )}
-          {!isLoading && allSites.length > 1 && (
-            <SiteSortMenu value={sort} onChange={handleSortChange} />
-          )}
+          {count > 1 && <SiteSortMenu value={sort} onChange={handleSortChange} />}
           <Button
             variant="outline"
+            size="icon"
             onClick={handleRefresh}
             disabled={isFetching}
             aria-label="Refresh sites"
-            className="h-10 px-3 sm:px-4"
+            title="Refresh sites"
           >
             <RefreshCw
-              className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`}
+              className={`h-[17px] w-[17px] ${isFetching ? 'animate-spin' : ''}`}
               strokeWidth={1.8}
             />
-            <span className="hidden sm:inline">Refresh</span>
           </Button>
           {isWorkspaceOwner && (
             <Button
-              variant="dark"
               onClick={() => setWizardOpen(true)}
-              className="h-10 shrink-0 px-4 sm:px-5"
+              className={count > 0 ? 'max-sm:w-full' : undefined}
             >
-              <Plus className="h-4 w-4" />
-              Add Site
+              <Plus className="h-[17px] w-[17px]" strokeWidth={1.8} />
+              Add site
             </Button>
           )}
         </div>
       </div>
 
-      {/* Add site wizard modal */}
-      <AddSiteWizard open={wizardOpen} onOpenChange={setWizardOpen} workspaceId={workspace?.id} />
+      <Suspense>
+        {wizardOpen && (
+          <AddSiteWizard open onOpenChange={setWizardOpen} workspaceId={workspace?.id} />
+        )}
+      </Suspense>
 
-      {/* Site tiles grid */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-[248px] animate-pulse rounded-[20px] bg-white shadow-float" />
+      {isError && count === 0 ? (
+        <Empty
+          title="Couldn’t load your sites"
+          text="Your sites are safe; this instance just couldn’t be reached. Check your connection and try again."
+        >
+          <Button onClick={() => void refetch()}>Try again</Button>
+        </Empty>
+      ) : isLoading ? (
+        <div className={GRID} aria-busy="true">
+          {[0, 1, 2].map(i => (
+            <div key={i} className="t-card h-[206px] animate-pulse" />
           ))}
         </div>
-      ) : isError ? (
-        <div className="rounded-[20px] bg-white px-8 py-16 text-center shadow-float">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-muted">
-            <Globe className="h-8 w-8 text-[#9B9590]" />
-          </div>
-          <p className="text-[17px] font-semibold text-[#3D3B4F]">Couldn&rsquo;t load your sites</p>
-          <p className="mx-auto mt-2 max-w-sm text-[14px] text-[#9B9590]">
-            Your sites are safe; this instance just couldn&rsquo;t be reached. Check your connection
-            and try again.
-          </p>
-          <button
-            onClick={() => void refetch()}
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-[#3D3B4F] px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#2C2B3B]"
-          >
-            Try again
-          </button>
-        </div>
-      ) : allSites.length === 0 ? (
-        <div className="rounded-[20px] bg-white px-8 py-16 text-center shadow-float">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-muted flex items-center justify-center mb-4">
-            <Globe className="h-8 w-8 text-foreground" />
-          </div>
-          <p className="text-[17px] font-semibold text-[#3D3B4F]">No sites yet</p>
-          <p className="mt-2 text-[14px] text-[#9B9590] max-w-sm mx-auto">
-            {isWorkspaceOwner
-              ? 'Add your first website to start tracking visitors, pageviews, and more'
-              : 'A workspace owner needs to add a site before there is anything to see here'}
-          </p>
+      ) : count === 0 ? (
+        <Empty
+          title="No sites yet"
+          text={
+            isWorkspaceOwner
+              ? 'Add your first website to start counting its visitors.'
+              : 'A workspace owner needs to add a site before there is anything to see here.'
+          }
+        >
           {isWorkspaceOwner && (
-            <Button variant="dark" onClick={() => setWizardOpen(true)} className="mt-5 px-6">
-              <Plus className="h-4 w-4" />
-              Add Your First Site
+            <Button onClick={() => setWizardOpen(true)}>
+              <Plus className="h-[17px] w-[17px]" strokeWidth={1.8} />
+              Add your first site
             </Button>
           )}
-        </div>
+        </Empty>
       ) : filteredSites.length === 0 ? (
-        <div className="rounded-[20px] bg-white px-8 py-12 text-center shadow-float">
-          <Search className="mx-auto h-8 w-8 text-[#B5B0AA] mb-3" strokeWidth={1.5} />
-          <p className="text-[15px] font-medium text-[#3D3B4F]">
-            No sites match &quot;{search}&quot;
-          </p>
-          <p className="mt-1 text-[13px] text-[#9B9590]">Try a different search term</p>
-        </div>
+        <Empty title={`No site matches “${search}”`} text="Try part of its name or domain." />
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {visibleSites.map((site: any, i: number) => {
-              const color = TILE_COLORS[i % TILE_COLORS.length];
-              const isNew = !renderedIdsRef.current.has(site.id);
-              renderedIdsRef.current.add(site.id);
-              const batchIndex = isNew ? i % PAGE_SIZE : 0;
-              return (
-                <SiteTile
-                  key={site.id}
-                  site={site}
-                  color={color}
-                  stats={batchStats[site.id]}
-                  isStatsLoading={batchStatsLoading}
-                  isNew={isNew}
-                  batchIndex={batchIndex}
-                />
-              );
-            })}
+          <div className={GRID}>
+            {visibleSites.map((site: any) => (
+              <SiteTile
+                key={site.id}
+                site={site}
+                stats={batchStats[site.id]}
+                isStatsLoading={batchStatsLoading}
+              />
+            ))}
           </div>
-
-          {/* Load more button */}
           {hasMore && (
             <div className="mt-8 text-center">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setVisibleCount(prev => prev + PAGE_SIZE);
-                  requestAnimationFrame(() => {
-                    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-                  });
-                }}
-                className="text-[13px] px-8"
-              >
+              <Button variant="outline" onClick={() => setVisibleCount(n => n + PAGE_SIZE)}>
                 Load more
               </Button>
             </div>
           )}
         </>
       )}
-    </main>
+    </>
+  );
+}
+
+const GRID = 'grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3';
+
+function Empty({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children?: ReactNode;
+}): ReactElement {
+  return (
+    <section className="t-card flex flex-col items-center py-14 text-center">
+      <h2 className="text-[18px]">{title}</h2>
+      <p className="mb-5 mt-1 max-w-[44ch] text-soft">{text}</p>
+      {children}
+    </section>
   );
 }

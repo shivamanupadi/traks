@@ -22,6 +22,16 @@ import { Route as PortalMcpRouteImport } from './routes/portal.mcp'
 import { Route as PortalApiRouteImport } from './routes/portal.api'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as PortalSiteSiteIdRouteImport } from './routes/portal.site.$siteId'
+import { Route as PortalSiteSiteIdIndexRouteImport } from './routes/portal.site.$siteId.index'
+import { Route as PortalSiteSiteIdSourcesRouteImport } from './routes/portal.site.$siteId.sources'
+import { Route as PortalSiteSiteIdSettingsRouteImport } from './routes/portal.site.$siteId.settings'
+import { Route as PortalSiteSiteIdPagesRouteImport } from './routes/portal.site.$siteId.pages'
+import { Route as PortalSiteSiteIdLiveRouteImport } from './routes/portal.site.$siteId.live'
+import { Route as PortalSiteSiteIdGoalsRouteImport } from './routes/portal.site.$siteId.goals'
+import { Route as PortalSiteSiteIdFunnelsRouteImport } from './routes/portal.site.$siteId.funnels'
+import { Route as PortalSiteSiteIdEventsRouteImport } from './routes/portal.site.$siteId.events'
+import { Route as PortalSiteSiteIdBotsRouteImport } from './routes/portal.site.$siteId.bots'
+import { Route as PortalSiteSiteIdAudienceRouteImport } from './routes/portal.site.$siteId.audience'
 
 const PortalRoute = PortalRouteImport.update({
   id: '/portal',
@@ -90,6 +100,78 @@ const PortalSiteSiteIdRoute = PortalSiteSiteIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/portal.site.$siteId.lazy').then((d) => d.Route),
 )
+const PortalSiteSiteIdIndexRoute = PortalSiteSiteIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.index.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdSourcesRoute = PortalSiteSiteIdSourcesRouteImport.update({
+  id: '/sources',
+  path: '/sources',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.sources.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdSettingsRoute =
+  PortalSiteSiteIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => PortalSiteSiteIdRoute,
+  } as any).lazy(() =>
+    import('./routes/portal.site.$siteId.settings.lazy').then((d) => d.Route),
+  )
+const PortalSiteSiteIdPagesRoute = PortalSiteSiteIdPagesRouteImport.update({
+  id: '/pages',
+  path: '/pages',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.pages.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdLiveRoute = PortalSiteSiteIdLiveRouteImport.update({
+  id: '/live',
+  path: '/live',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.live.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdGoalsRoute = PortalSiteSiteIdGoalsRouteImport.update({
+  id: '/goals',
+  path: '/goals',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.goals.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdFunnelsRoute = PortalSiteSiteIdFunnelsRouteImport.update({
+  id: '/funnels',
+  path: '/funnels',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.funnels.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdEventsRoute = PortalSiteSiteIdEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.events.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdBotsRoute = PortalSiteSiteIdBotsRouteImport.update({
+  id: '/bots',
+  path: '/bots',
+  getParentRoute: () => PortalSiteSiteIdRoute,
+} as any).lazy(() =>
+  import('./routes/portal.site.$siteId.bots.lazy').then((d) => d.Route),
+)
+const PortalSiteSiteIdAudienceRoute =
+  PortalSiteSiteIdAudienceRouteImport.update({
+    id: '/audience',
+    path: '/audience',
+    getParentRoute: () => PortalSiteSiteIdRoute,
+  } as any).lazy(() =>
+    import('./routes/portal.site.$siteId.audience.lazy').then((d) => d.Route),
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -104,7 +186,17 @@ export interface FileRoutesByFullPath {
   '/portal/skill': typeof PortalSkillRoute
   '/portal/tokens': typeof PortalTokensRoute
   '/share/$siteId': typeof ShareSiteIdRoute
-  '/portal/site/$siteId': typeof PortalSiteSiteIdRoute
+  '/portal/site/$siteId': typeof PortalSiteSiteIdRouteWithChildren
+  '/portal/site/$siteId/audience': typeof PortalSiteSiteIdAudienceRoute
+  '/portal/site/$siteId/bots': typeof PortalSiteSiteIdBotsRoute
+  '/portal/site/$siteId/events': typeof PortalSiteSiteIdEventsRoute
+  '/portal/site/$siteId/funnels': typeof PortalSiteSiteIdFunnelsRoute
+  '/portal/site/$siteId/goals': typeof PortalSiteSiteIdGoalsRoute
+  '/portal/site/$siteId/live': typeof PortalSiteSiteIdLiveRoute
+  '/portal/site/$siteId/pages': typeof PortalSiteSiteIdPagesRoute
+  '/portal/site/$siteId/settings': typeof PortalSiteSiteIdSettingsRoute
+  '/portal/site/$siteId/sources': typeof PortalSiteSiteIdSourcesRoute
+  '/portal/site/$siteId/': typeof PortalSiteSiteIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -119,7 +211,16 @@ export interface FileRoutesByTo {
   '/portal/skill': typeof PortalSkillRoute
   '/portal/tokens': typeof PortalTokensRoute
   '/share/$siteId': typeof ShareSiteIdRoute
-  '/portal/site/$siteId': typeof PortalSiteSiteIdRoute
+  '/portal/site/$siteId/audience': typeof PortalSiteSiteIdAudienceRoute
+  '/portal/site/$siteId/bots': typeof PortalSiteSiteIdBotsRoute
+  '/portal/site/$siteId/events': typeof PortalSiteSiteIdEventsRoute
+  '/portal/site/$siteId/funnels': typeof PortalSiteSiteIdFunnelsRoute
+  '/portal/site/$siteId/goals': typeof PortalSiteSiteIdGoalsRoute
+  '/portal/site/$siteId/live': typeof PortalSiteSiteIdLiveRoute
+  '/portal/site/$siteId/pages': typeof PortalSiteSiteIdPagesRoute
+  '/portal/site/$siteId/settings': typeof PortalSiteSiteIdSettingsRoute
+  '/portal/site/$siteId/sources': typeof PortalSiteSiteIdSourcesRoute
+  '/portal/site/$siteId': typeof PortalSiteSiteIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -135,7 +236,17 @@ export interface FileRoutesById {
   '/portal/skill': typeof PortalSkillRoute
   '/portal/tokens': typeof PortalTokensRoute
   '/share/$siteId': typeof ShareSiteIdRoute
-  '/portal/site/$siteId': typeof PortalSiteSiteIdRoute
+  '/portal/site/$siteId': typeof PortalSiteSiteIdRouteWithChildren
+  '/portal/site/$siteId/audience': typeof PortalSiteSiteIdAudienceRoute
+  '/portal/site/$siteId/bots': typeof PortalSiteSiteIdBotsRoute
+  '/portal/site/$siteId/events': typeof PortalSiteSiteIdEventsRoute
+  '/portal/site/$siteId/funnels': typeof PortalSiteSiteIdFunnelsRoute
+  '/portal/site/$siteId/goals': typeof PortalSiteSiteIdGoalsRoute
+  '/portal/site/$siteId/live': typeof PortalSiteSiteIdLiveRoute
+  '/portal/site/$siteId/pages': typeof PortalSiteSiteIdPagesRoute
+  '/portal/site/$siteId/settings': typeof PortalSiteSiteIdSettingsRoute
+  '/portal/site/$siteId/sources': typeof PortalSiteSiteIdSourcesRoute
+  '/portal/site/$siteId/': typeof PortalSiteSiteIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -153,6 +264,16 @@ export interface FileRouteTypes {
     | '/portal/tokens'
     | '/share/$siteId'
     | '/portal/site/$siteId'
+    | '/portal/site/$siteId/audience'
+    | '/portal/site/$siteId/bots'
+    | '/portal/site/$siteId/events'
+    | '/portal/site/$siteId/funnels'
+    | '/portal/site/$siteId/goals'
+    | '/portal/site/$siteId/live'
+    | '/portal/site/$siteId/pages'
+    | '/portal/site/$siteId/settings'
+    | '/portal/site/$siteId/sources'
+    | '/portal/site/$siteId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -167,6 +288,15 @@ export interface FileRouteTypes {
     | '/portal/skill'
     | '/portal/tokens'
     | '/share/$siteId'
+    | '/portal/site/$siteId/audience'
+    | '/portal/site/$siteId/bots'
+    | '/portal/site/$siteId/events'
+    | '/portal/site/$siteId/funnels'
+    | '/portal/site/$siteId/goals'
+    | '/portal/site/$siteId/live'
+    | '/portal/site/$siteId/pages'
+    | '/portal/site/$siteId/settings'
+    | '/portal/site/$siteId/sources'
     | '/portal/site/$siteId'
   id:
     | '__root__'
@@ -183,6 +313,16 @@ export interface FileRouteTypes {
     | '/portal/tokens'
     | '/share/$siteId'
     | '/portal/site/$siteId'
+    | '/portal/site/$siteId/audience'
+    | '/portal/site/$siteId/bots'
+    | '/portal/site/$siteId/events'
+    | '/portal/site/$siteId/funnels'
+    | '/portal/site/$siteId/goals'
+    | '/portal/site/$siteId/live'
+    | '/portal/site/$siteId/pages'
+    | '/portal/site/$siteId/settings'
+    | '/portal/site/$siteId/sources'
+    | '/portal/site/$siteId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,8 +426,107 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalSiteSiteIdRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/site/$siteId/': {
+      id: '/portal/site/$siteId/'
+      path: '/'
+      fullPath: '/portal/site/$siteId/'
+      preLoaderRoute: typeof PortalSiteSiteIdIndexRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/sources': {
+      id: '/portal/site/$siteId/sources'
+      path: '/sources'
+      fullPath: '/portal/site/$siteId/sources'
+      preLoaderRoute: typeof PortalSiteSiteIdSourcesRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/settings': {
+      id: '/portal/site/$siteId/settings'
+      path: '/settings'
+      fullPath: '/portal/site/$siteId/settings'
+      preLoaderRoute: typeof PortalSiteSiteIdSettingsRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/pages': {
+      id: '/portal/site/$siteId/pages'
+      path: '/pages'
+      fullPath: '/portal/site/$siteId/pages'
+      preLoaderRoute: typeof PortalSiteSiteIdPagesRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/live': {
+      id: '/portal/site/$siteId/live'
+      path: '/live'
+      fullPath: '/portal/site/$siteId/live'
+      preLoaderRoute: typeof PortalSiteSiteIdLiveRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/goals': {
+      id: '/portal/site/$siteId/goals'
+      path: '/goals'
+      fullPath: '/portal/site/$siteId/goals'
+      preLoaderRoute: typeof PortalSiteSiteIdGoalsRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/funnels': {
+      id: '/portal/site/$siteId/funnels'
+      path: '/funnels'
+      fullPath: '/portal/site/$siteId/funnels'
+      preLoaderRoute: typeof PortalSiteSiteIdFunnelsRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/events': {
+      id: '/portal/site/$siteId/events'
+      path: '/events'
+      fullPath: '/portal/site/$siteId/events'
+      preLoaderRoute: typeof PortalSiteSiteIdEventsRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/bots': {
+      id: '/portal/site/$siteId/bots'
+      path: '/bots'
+      fullPath: '/portal/site/$siteId/bots'
+      preLoaderRoute: typeof PortalSiteSiteIdBotsRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
+    '/portal/site/$siteId/audience': {
+      id: '/portal/site/$siteId/audience'
+      path: '/audience'
+      fullPath: '/portal/site/$siteId/audience'
+      preLoaderRoute: typeof PortalSiteSiteIdAudienceRouteImport
+      parentRoute: typeof PortalSiteSiteIdRoute
+    }
   }
 }
+
+interface PortalSiteSiteIdRouteChildren {
+  PortalSiteSiteIdAudienceRoute: typeof PortalSiteSiteIdAudienceRoute
+  PortalSiteSiteIdBotsRoute: typeof PortalSiteSiteIdBotsRoute
+  PortalSiteSiteIdEventsRoute: typeof PortalSiteSiteIdEventsRoute
+  PortalSiteSiteIdFunnelsRoute: typeof PortalSiteSiteIdFunnelsRoute
+  PortalSiteSiteIdGoalsRoute: typeof PortalSiteSiteIdGoalsRoute
+  PortalSiteSiteIdLiveRoute: typeof PortalSiteSiteIdLiveRoute
+  PortalSiteSiteIdPagesRoute: typeof PortalSiteSiteIdPagesRoute
+  PortalSiteSiteIdSettingsRoute: typeof PortalSiteSiteIdSettingsRoute
+  PortalSiteSiteIdSourcesRoute: typeof PortalSiteSiteIdSourcesRoute
+  PortalSiteSiteIdIndexRoute: typeof PortalSiteSiteIdIndexRoute
+}
+
+const PortalSiteSiteIdRouteChildren: PortalSiteSiteIdRouteChildren = {
+  PortalSiteSiteIdAudienceRoute: PortalSiteSiteIdAudienceRoute,
+  PortalSiteSiteIdBotsRoute: PortalSiteSiteIdBotsRoute,
+  PortalSiteSiteIdEventsRoute: PortalSiteSiteIdEventsRoute,
+  PortalSiteSiteIdFunnelsRoute: PortalSiteSiteIdFunnelsRoute,
+  PortalSiteSiteIdGoalsRoute: PortalSiteSiteIdGoalsRoute,
+  PortalSiteSiteIdLiveRoute: PortalSiteSiteIdLiveRoute,
+  PortalSiteSiteIdPagesRoute: PortalSiteSiteIdPagesRoute,
+  PortalSiteSiteIdSettingsRoute: PortalSiteSiteIdSettingsRoute,
+  PortalSiteSiteIdSourcesRoute: PortalSiteSiteIdSourcesRoute,
+  PortalSiteSiteIdIndexRoute: PortalSiteSiteIdIndexRoute,
+}
+
+const PortalSiteSiteIdRouteWithChildren =
+  PortalSiteSiteIdRoute._addFileChildren(PortalSiteSiteIdRouteChildren)
 
 interface PortalRouteChildren {
   PortalApiRoute: typeof PortalApiRoute
@@ -297,7 +536,7 @@ interface PortalRouteChildren {
   PortalSitesRoute: typeof PortalSitesRoute
   PortalSkillRoute: typeof PortalSkillRoute
   PortalTokensRoute: typeof PortalTokensRoute
-  PortalSiteSiteIdRoute: typeof PortalSiteSiteIdRoute
+  PortalSiteSiteIdRoute: typeof PortalSiteSiteIdRouteWithChildren
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
@@ -308,7 +547,7 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalSitesRoute: PortalSitesRoute,
   PortalSkillRoute: PortalSkillRoute,
   PortalTokensRoute: PortalTokensRoute,
-  PortalSiteSiteIdRoute: PortalSiteSiteIdRoute,
+  PortalSiteSiteIdRoute: PortalSiteSiteIdRouteWithChildren,
 }
 
 const PortalRouteWithChildren =

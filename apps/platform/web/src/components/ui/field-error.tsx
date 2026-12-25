@@ -11,7 +11,7 @@ import type { ReactElement } from 'react';
 export function FieldError({ message }: { message?: string | null }): ReactElement | null {
   if (!message) return null;
   return (
-    <p role="alert" className="mt-1.5 text-[12px] text-[#e5484d]">
+    <p role="alert" className="mt-1.5 text-[12.5px] text-dn">
       {message}
     </p>
   );

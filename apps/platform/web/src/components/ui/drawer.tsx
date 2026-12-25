@@ -1,9 +1,9 @@
 import * as React from 'react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { closeOnEscape } from '@/lib/escape';
 import { lockScroll } from '@/lib/scroll-lock';
 
 interface DrawerProps {
@@ -16,54 +16,46 @@ interface DrawerProps {
 
 /**
  * Right-side sheet that slides in over the page. Sits at z-[45]: above the
- * sticky portal header (z-40) but below Dialog (z-50), so a modal opened
+ * app shell (z-40) but below Dialog (z-50), so a modal opened
  * from inside the drawer stacks on top of it. Portals to <body> for the same
  * containing-block reason as Dialog.
  */
 function Drawer({ open, onOpenChange, children, className }: DrawerProps): React.ReactNode {
+  // Through a ref: a parent that re-renders with a new callback must not move
+  // this overlay above one opened after it.
+  const change = useRef(onOpenChange);
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onOpenChange(false);
-    };
+    change.current = onOpenChange;
+  });
+  useEffect(() => {
     if (!open) return;
-    document.addEventListener('keydown', handleEscape);
+    const release = closeOnEscape(() => change.current(false));
     const unlock = lockScroll();
     return () => {
-      document.removeEventListener('keydown', handleEscape);
+      release();
       unlock();
     };
-  }, [open, onOpenChange]);
+  }, [open]);
+
+  if (!open) return null;
 
   return createPortal(
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-[45] bg-black/40"
-            onClick={() => onOpenChange(false)}
-          />
-          <motion.aside
-            role="dialog"
-            aria-modal="true"
-            initial={{ x: 32, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 32, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
-            className={cn(
-              'fixed inset-y-0 right-0 z-[45] flex w-full max-w-[400px] flex-col bg-white shadow-float-lg',
-              className
-            )}
-            onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          >
-            {children}
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>,
+    <>
+      <div
+        className="fixed inset-0 z-[45] bg-[rgba(15,15,20,0.42)] animate-in fade-in-0 duration-150"
+        onClick={() => onOpenChange(false)}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        className={cn(
+          'fixed inset-y-0 right-0 z-[45] flex w-full max-w-[420px] flex-col bg-pop shadow-pop animate-in fade-in-0 slide-in-from-right-8 duration-200',
+          className
+        )}
+      >
+        {children}
+      </aside>
+    </>,
     document.body
   );
 }
@@ -83,7 +75,7 @@ function DrawerHeader({
       {onClose && (
         <button
           onClick={onClose}
-          className="-mr-2 -mt-1 shrink-0 rounded-full p-1.5 text-[#9B9590] hover:bg-muted hover:text-[#3D3B4F] transition-colors cursor-pointer"
+          className="-mr-2 -mt-1 shrink-0 rounded-full p-1.5 text-faint hover:bg-muted hover:text-ink transition-colors cursor-pointer"
           aria-label="Close"
         >
           <X className="h-4 w-4" />
@@ -98,10 +90,7 @@ function DrawerTitle({
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement>): React.ReactNode {
   return (
-    <h2
-      className={cn('text-[17px] font-semibold text-[#3D3B4F] tracking-[-0.01em]', className)}
-      {...props}
-    />
+    <h2 className={cn('text-[21px] font-bold text-ink tracking-[-0.01em]', className)} {...props} />
   );
 }
 
@@ -109,7 +98,7 @@ function DrawerDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>): React.ReactNode {
-  return <p className={cn('mt-0.5 text-[13px] text-[#9B9590]', className)} {...props} />;
+  return <p className={cn('mt-0.5 text-[13px] text-faint', className)} {...props} />;
 }
 
 function DrawerBody({
@@ -126,7 +115,7 @@ function DrawerFooter({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-2 border-t border-[#E6E4DE] px-6 py-3.5',
+        'flex items-center justify-between gap-2 border-t border-line px-6 py-3.5',
         className
       )}
       {...props}

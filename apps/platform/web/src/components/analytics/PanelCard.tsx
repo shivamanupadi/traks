@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { BarChart3, AlertCircle } from 'lucide-react';
-import { cn, formatNumber } from '@/lib/utils';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { cn, formatCount } from '@/lib/utils';
 
 export interface PanelItem {
   name: string;
@@ -21,7 +27,7 @@ export interface PanelTab {
 }
 
 interface PanelCardProps {
-  title: string;
+  title: ReactNode;
   /** Column header for the item name (e.g. "Page", "Source", "Country"). */
   labelHeader: string;
   /** Column header for the primary count (defaults to "Visitors"). */
@@ -31,21 +37,33 @@ interface PanelCardProps {
   isError?: boolean;
   /** Refetch handler - renders a retry action on the error state. */
   onRetry?: () => void;
+  /** Still showing the last period's rows. */
+  isStale?: boolean;
   tabs?: PanelTab[];
   activeTab?: string;
   onTabChange?: (key: string) => void;
   /** Optional element rendered in the header row (e.g. a back button). */
-  headerAction?: ReactElement;
+  headerAction?: ReactNode;
   showPageviews?: boolean;
-  /** Show a % share column (uses item.percentage when present). */
+  /** Adds a share column: each row over this total. */
+  total?: number;
+  /** Adds a share column from each row's own `percentage`. */
   showPercentage?: boolean;
   emptyText?: string;
+  /** Second line of the empty state. */
+  emptyHint?: string;
+  /** Show at most this many rows. */
+  limit?: number;
+  /** Link under the rows ("See all in Pages"). */
+  footer?: ReactNode;
   className?: string;
   /** Makes rows clickable (click-to-filter). Rows with empty names stay inert. */
   onItemClick?: (item: PanelItem) => void;
+  /** Tooltip verb for a clickable row. */
+  itemTitle?: (label: string) => string;
 }
 
-/** Pill tab switcher shared by the list panels. On narrow cards the strip
+/** Segmented tab switch shared by the panels. On narrow cards the strip
  *  scrolls sideways; whichever edge hides a tab fades out to say so. */
 export function PanelTabs({
   tabs,
@@ -88,12 +106,14 @@ export function PanelTabs({
   return (
     <div
       ref={ref}
+      role="group"
       style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex max-w-full items-center overflow-x-auto rounded-[11px] bg-well p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {tabs.map(tab => (
         <button
           key={tab.key}
+          aria-pressed={activeTab === tab.key}
           onClick={e => {
             onTabChange?.(tab.key);
             e.currentTarget.scrollIntoView({
@@ -103,10 +123,10 @@ export function PanelTabs({
             });
           }}
           className={cn(
-            'shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer',
+            'h-7 shrink-0 whitespace-nowrap rounded-[8px] px-[11px] text-[13px] font-semibold transition-colors focus-visible:outline-offset-[-2px]',
             activeTab === tab.key
-              ? 'bg-white text-[#3D3B4F]'
-              : 'text-[#9B9590] hover:text-[#6b6560]'
+              ? 'bg-canvas text-ink shadow-[0_1px_2px_rgba(0,0,0,0.09)] dark:bg-well2'
+              : 'text-soft hover:text-ink'
           )}
         >
           {tab.label}
@@ -116,7 +136,30 @@ export function PanelTabs({
   );
 }
 
-/** Floating list panel: title + pill tabs, rows with proportional fill bars behind them. */
+/** "31%", or "0.4%" where a whole number would read as nothing. */
+function shareText(part: number, total: number): string {
+  if (total <= 0) return '–';
+  const pct = Math.min(100, (part / total) * 100);
+  return `${pct >= 10 || pct === 0 ? Math.round(pct) : pct.toFixed(1)}%`;
+}
+
+export function PanelError({ onRetry }: { onRetry?: () => void }): ReactElement {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+      <p className="font-semibold">Couldn&rsquo;t load this panel</p>
+      {onRetry && (
+        <button
+          onClick={onRetry}
+          className="mt-3 h-[34px] rounded-[10px] bg-well px-3 text-[13.5px] font-semibold hover:bg-well2"
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** List panel. The line under each row is also its proportional bar. */
 export function PanelCard({
   title,
   labelHeader,
@@ -125,31 +168,31 @@ export function PanelCard({
   isLoading,
   isError,
   onRetry,
+  isStale,
   tabs,
   activeTab,
   onTabChange,
   headerAction,
   showPageviews = false,
+  total,
   showPercentage = false,
   emptyText = 'No data yet',
+  emptyHint = 'Rows appear here once visitors arrive.',
+  limit,
+  footer,
   className,
   onItemClick,
+  itemTitle = label => `Show only ${label}`,
 }: PanelCardProps): ReactElement {
-  const maxVisitors = items && items.length > 0 ? Math.max(...items.map(i => i.visitors)) : 1;
-  const totalVisitors = items ? items.reduce((s, i) => s + i.visitors, 0) : 0;
+  const rows = limit ? items?.slice(0, limit) : items;
+  const max = rows && rows.length > 0 ? Math.max(...rows.map(r => r.visitors), 1) : 1;
+  const withShare = showPercentage || total !== undefined;
+  const cols = 1 + (showPageviews ? 1 : 0) + (withShare ? 1 : 0);
 
   return (
-    <div
-      className={cn(
-        'flex flex-col rounded-[20px] bg-white p-5 shadow-float sm:p-6 lg:min-h-[22rem]',
-        className
-      )}
-    >
-      {/* Header: title + tabs */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
-        <h3 className="truncate text-[15px] font-bold tracking-[-0.01em] text-[#3D3B4F]">
-          {title}
-        </h3>
+    <section className={cn('t-card flex min-w-0 flex-col', className)}>
+      <div className="mb-2.5 flex min-h-[34px] flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
+        <h2 className="min-w-0 truncate text-[16px]">{title}</h2>
         {headerAction}
         {tabs && tabs.length > 1 && (
           <PanelTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
@@ -157,82 +200,82 @@ export function PanelCard({
       </div>
 
       {isError ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-8 lg:py-0">
-          <AlertCircle className="mb-2 h-5 w-5 text-[#e07a5f]/60" strokeWidth={1.5} />
-          <p className="text-[13px] text-[#e07a5f]">Couldn&rsquo;t load this panel</p>
-          {onRetry && (
-            <button
-              onClick={onRetry}
-              className="mt-2 rounded-full bg-muted px-3 py-1 text-[12px] font-semibold text-[#3D3B4F] transition-colors hover:bg-[#E6E4DE]"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : isLoading || !items ? (
-        <div className="mt-1 space-y-2.5">
-          {[95, 78, 62, 48, 36, 28, 20].map((w, i) => (
-            <div key={i} className="flex items-center justify-between gap-4">
-              <div className="h-6 animate-pulse rounded bg-muted" style={{ width: `${w}%` }} />
-              <div className="h-6 w-10 shrink-0 animate-pulse rounded bg-muted" />
+        <PanelError onRetry={onRetry} />
+      ) : isLoading || !rows ? (
+        <div aria-busy="true" className="pt-[26px]">
+          {[72, 54, 61, 40, 48, 33, 26].slice(0, limit ?? 7).map((w, i) => (
+            <div key={i} className="flex h-11 items-center justify-between border-t border-line">
+              <div className="h-3 animate-pulse rounded bg-well" style={{ width: `${w}%` }} />
+              <div className="h-3 w-9 animate-pulse rounded bg-well" />
             </div>
           ))}
         </div>
-      ) : items.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-8 lg:py-0">
-          <BarChart3 className="mb-2 h-5 w-5 text-[#B5B0AA]" strokeWidth={1.5} />
-          <p className="text-[13px] font-medium text-[#9B9590]">{emptyText}</p>
-          <p className="mt-1 text-[12px] text-[#B5B0AA]">Data will appear once visitors arrive</p>
+      ) : rows.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+          <p className="font-semibold">{emptyText}</p>
+          <p className="mt-0.5 text-[13px] text-soft">{emptyHint}</p>
         </div>
       ) : (
-        <div className="space-y-1">
-          {/* Column headers */}
-          <div className="flex items-center justify-between px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-[#B5B0AA]">
-            <span>{labelHeader}</span>
-            <div className="flex gap-5">
-              <span className="w-12 text-right">{valueHeader}</span>
-              {showPageviews && <span className="w-12 text-right">Views</span>}
-              {showPercentage && <span className="w-10 text-right">%</span>}
-            </div>
+        <div
+          className={cn('transition-opacity duration-200', isStale && 'opacity-50')}
+          aria-busy={isStale}
+          style={{ '--cols': cols } as CSSProperties}
+          data-three={cols === 3 || undefined}
+        >
+          <div className="t-head pb-[7px] text-[12.5px] text-faint">
+            <span className="truncate">{labelHeader}</span>
+            <span className="text-right">{valueHeader}</span>
+            {showPageviews && <span className="text-right">Views</span>}
+            {withShare && <span className="t-share text-right">Share</span>}
           </div>
-
-          {items.map(item => {
-            const pct =
-              item.percentage ??
-              (totalVisitors > 0 ? Math.round((item.visitors / totalVisitors) * 100) : 0);
+          {rows.map(item => {
             const clickable = Boolean(onItemClick && item.name);
             const Row = clickable ? 'button' : 'div';
-            const display = item.label ?? item.name;
+            const display = (item.label ?? item.name) || '(none)';
             return (
               <Row
                 key={item.id ?? (item.name || '(none)')}
                 onClick={clickable ? () => onItemClick!(item) : undefined}
-                className={cn(
-                  'relative flex h-[30px] w-full items-center justify-between rounded-md px-2.5',
-                  clickable && 'cursor-pointer transition-colors hover:bg-[#E6E4DE]'
-                )}
-                title={clickable ? `Filter by ${display}` : undefined}
+                className="t-row group"
+                style={{ '--w': (item.visitors / max) * 100 } as CSSProperties}
+                title={clickable ? itemTitle(display) : display}
               >
-                <div
-                  className="absolute inset-y-0 left-0 rounded-md bg-muted"
-                  style={{ width: `${(item.visitors / maxVisitors) * 100}%` }}
-                />
-                <span className="relative z-10 flex min-w-0 items-center gap-2 pr-4">
-                  {item.icon && <span className="flex shrink-0 items-center">{item.icon}</span>}
-                  <span className="truncate text-[13px] text-[#3D3B4F]">{display || '(none)'}</span>
-                </span>
-                <div className="relative z-10 flex shrink-0 gap-5 text-[13px] font-medium tabular-nums text-[#3D3B4F]">
-                  <span className="w-12 text-right">{formatNumber(item.visitors)}</span>
-                  {showPageviews && (
-                    <span className="w-12 text-right">{formatNumber(item.pageviews || 0)}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  {item.icon && (
+                    <span className="grid h-[18px] w-[18px] shrink-0 place-items-center">
+                      {item.icon}
+                    </span>
                   )}
-                  {showPercentage && <span className="w-10 text-right text-[#9B9590]">{pct}%</span>}
-                </div>
+                  <span
+                    className={cn(
+                      'truncate',
+                      clickable && 'decoration-faint underline-offset-[3px] group-hover:underline'
+                    )}
+                  >
+                    {display}
+                  </span>
+                </span>
+                <span className="text-right font-semibold tabular-nums">
+                  {formatCount(item.visitors)}
+                </span>
+                {showPageviews && (
+                  <span className="text-right tabular-nums text-soft">
+                    {formatCount(item.pageviews || 0)}
+                  </span>
+                )}
+                {withShare && (
+                  <span className="t-share text-right tabular-nums text-soft">
+                    {total !== undefined
+                      ? shareText(item.visitors, total)
+                      : `${item.percentage ?? 0}%`}
+                  </span>
+                )}
               </Row>
             );
           })}
         </div>
       )}
-    </div>
+      {footer && rows && rows.length > 0 && <div className="mt-auto pt-3.5">{footer}</div>}
+    </section>
   );
 }

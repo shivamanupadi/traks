@@ -8,7 +8,22 @@
       name="description"
       content="Privacy-friendly web analytics, self-hosted on Cloudflare. No cookies, your data in your own account."
     />
-    <meta name="theme-color" content="#9b72cf" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151517" media="(prefers-color-scheme: dark)" />
+    <!-- Before first paint, so the wrong theme never flashes. Same rule as
+         src/lib/theme.ts. -->
+    <script>
+      (function () {
+        var choice = null;
+        try {
+          choice = localStorage.getItem('traks-theme');
+        } catch (e) {}
+        var dark =
+          choice === 'dark' ||
+          (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

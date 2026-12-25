@@ -29,27 +29,21 @@ export function SiteSortMenu({ value, onChange }: SiteSortMenuProps): ReactEleme
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Sort sites"
-        className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-[#E6E4DE] bg-white pl-3.5 pr-3 text-[13px] font-semibold text-[#3D3B4F] cursor-pointer"
+        className="flex h-[38px] shrink-0 items-center gap-2 rounded-[11px] px-3 font-semibold shadow-[inset_0_0_0_1px_var(--line)] hover:bg-well"
       >
-        <ArrowDownUp className="h-[15px] w-[15px] text-[#9B9590]" strokeWidth={1.8} />
+        <ArrowDownUp className="h-[15px] w-[15px] text-faint" strokeWidth={1.8} />
         <span className="hidden whitespace-nowrap sm:inline">{SITE_SORT_NAMES[value]}</span>
-        <ChevronDown className="h-3.5 w-3.5 text-[#9B9590]" />
+        <ChevronDown className="h-3.5 w-3.5 text-faint" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-48 rounded-2xl border-none bg-white p-1.5 shadow-float"
-      >
+      <DropdownMenuContent align="end" className="w-48">
         {SITE_SORTS.map(option => (
           <DropdownMenuItem
             key={option}
             onClick={() => onChange(option)}
-            className={cn(
-              'justify-between rounded-[10px] px-3 py-2.5 text-[13.5px] text-[#3D3B4F]',
-              value === option && 'bg-[#F2F1ED] font-semibold'
-            )}
+            className={cn('justify-between', value === option && 'font-semibold')}
           >
             {SITE_SORT_NAMES[option]}
-            {value === option && <Check className="h-4 w-4 text-[#3D3B4F]" />}
+            {value === option && <Check className="h-4 w-4 text-ink" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

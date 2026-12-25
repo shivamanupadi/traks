@@ -5,10 +5,11 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
-export function formatNumber(value: number): string {
+/** Lists and headlines: exact up to 9,999, then "13.6k". */
+export function formatCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
-  return value.toString();
+  if (value >= 10_000) return `${(value / 1_000).toFixed(1)}k`;
+  return Math.round(value).toLocaleString('en-US');
 }
 
 /** Seconds -> compact duration: "42s", "3m 05s", "1h 12m". */

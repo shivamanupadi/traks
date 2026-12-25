@@ -6,6 +6,24 @@ ships separately and is not listed here.
 
 ## Unreleased
 
+### Added
+
+- Dark theme. It follows your device, or pick one in the account menu.
+- Search (⌘K or Ctrl K) jumps to any screen, site or date range.
+- The traffic chart marks the period before on each bar, and can be read as a table.
+
+### Changed
+
+- The dashboard has a new design. Each site now has its own screens for live visitors, pages, sources, audience, bots, goals, funnels and events, with a sidebar on desktop and tabs on phones. Links and saved filters you already have keep working.
+- The dashboard downloads about 40% less code on first load, and moving between screens reuses numbers it already has.
+- Saved segments are deleted from Site settings, and the live view is a screen instead of a pop-up.
+- Traks has a redrawn logo, and the sign-in, claim and invite pages have a new look.
+
+### Fixed
+
+- A dropped connection no longer shows "Site not found". The dashboard keeps its last numbers, and a panel that fails has a Try again button.
+- A tab left open while the instance updated could fail to open its next screen. It now reloads once on the new version.
+
 ## 0.1.49 - 2026-12-21
 
 ### Fixed

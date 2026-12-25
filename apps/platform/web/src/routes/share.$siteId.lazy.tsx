@@ -1,10 +1,23 @@
 import { useEffect, type ReactElement } from 'react';
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, EyeOff } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { getPublicSite } from '@/lib/publicApi';
-import { SiteDashboard } from './portal.site.$siteId.lazy';
+import { BundleProvider, SiteProvider, useSite } from '@/lib/site';
+import { useVisible } from '@/lib/useVisible';
+import { TrafficCard } from '@/components/analytics/TrafficCard';
+import { Logo, SiteMark } from '@/components/shell/Sidebar';
+import { useTrafficTitle } from '@/components/site/Overview';
+import { ScreenHead } from '@/components/site/ScreenHead';
+import {
+  DevicesPanel,
+  EventsPanel,
+  FunnelsSection,
+  GoalsSection,
+  PagesPanel,
+  PlacesPanel,
+  SourcesPanel,
+} from '@/components/site/panels';
 
 export const Route = createLazyFileRoute('/share/$siteId')({
   component: SharePage,
@@ -48,56 +61,114 @@ function SharePage(): ReactElement {
     };
   }, [site]);
 
+  if (site) {
+    return (
+      <SiteProvider key={siteId} siteId={siteId} search={search} shared={site}>
+        <SharedDashboard name={site.name} favicon={site.favicon} />
+      </SiteProvider>
+    );
+  }
+  if (siteQ.isPending) {
+    return (
+      <div className="grid min-h-dvh place-items-center text-soft" aria-busy="true">
+        Loading…
+      </div>
+    );
+  }
+  const notPublic = siteQ.error instanceof ApiError && siteQ.error.status === 404;
   return (
-    <div className="min-h-screen bg-[#F9F8F6]">
-      {/* 56px, like the signed-in header, so the dashboard's sticky toolbar
-          (top-14) sits flush beneath it. */}
-      <header className="sticky top-0 z-40 border-b border-[#ECEAE5] bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <img src="/logo.svg" alt="Traks" className="h-6 w-6" />
-            <span className="text-[15px] font-semibold tracking-[-0.01em] text-[#3D3B4F]">
-              Traks
-            </span>
-            <span className="rounded-[6px] bg-[#F2F1ED] px-1.5 py-0.5 text-[11px] font-medium text-[#6E6C7C]">
-              Public dashboard
-            </span>
-          </div>
-          <a
-            href="https://traks.dev"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#6E6C7C] transition-colors hover:text-[#3D3B4F]"
-          >
-            Analytics by Traks
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
-        </div>
-      </header>
-
-      {site ? (
-        <SiteDashboard siteId={siteId} search={search} shared={site} />
-      ) : siteQ.isPending ? (
-        <div className="py-24 text-center text-[14px] text-[#9B9590]">Loading…</div>
-      ) : (
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="rounded-[20px] bg-white px-8 py-16 text-center shadow-float">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F2F1ED]">
-              <EyeOff className="h-6 w-6 text-[#9B9590]" strokeWidth={1.7} />
-            </div>
-            <p className="text-[17px] font-semibold text-[#3D3B4F]">
-              {siteQ.error instanceof ApiError && siteQ.error.status === 404
-                ? 'This dashboard isn’t public'
-                : 'Couldn’t load this dashboard'}
-            </p>
-            <p className="mx-auto mt-2 max-w-sm text-[14px] text-[#9B9590]">
-              {siteQ.error instanceof ApiError && siteQ.error.status === 404
-                ? 'The link may be wrong, or the owner has stopped sharing it.'
-                : 'Check your connection and refresh the page.'}
-            </p>
-          </div>
-        </div>
-      )}
+    <div className="mx-auto max-w-md px-6 py-28 text-center">
+      <h1 className="text-[24px]">
+        {notPublic ? 'This dashboard isn’t public' : 'Couldn’t load this dashboard'}
+      </h1>
+      <p className="mt-2 text-soft">
+        {notPublic
+          ? 'The link may be wrong, or the owner has stopped sharing it.'
+          : 'Check your connection and refresh the page.'}
+      </p>
     </div>
+  );
+}
+
+const GRID = 'mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-2';
+
+function SharedDashboard({
+  name,
+  favicon,
+}: {
+  name: string;
+  favicon?: string | null;
+}): ReactElement {
+  return (
+    <div className="mx-auto w-full max-w-[1160px] px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
+      <header className="mb-[30px] flex items-center gap-2.5">
+        <SiteMark favicon={favicon} />
+        <b className="min-w-0 truncate font-semibold">{name}</b>
+        <span className="truncate text-soft max-sm:hidden">Public dashboard</span>
+      </header>
+      <main>
+        <BundleProvider>
+          <SharedPanels />
+        </BundleProvider>
+      </main>
+      <footer className="mt-11 flex justify-center">
+        <a
+          href="https://traks.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-2.5 text-soft hover:text-ink"
+        >
+          <Logo />
+          Counted by Traks, without cookies
+        </a>
+      </footer>
+    </div>
+  );
+}
+
+/** What a public page may show: the four lists, plus the sections the owner
+ *  switched on. Links, bots, page flow and live visitors never are. */
+function SharedPanels(): ReactElement {
+  const { shared } = useSite();
+  const title = useTrafficTitle();
+  const [lowerRef, lowerVisible] = useVisible();
+  const [ref, visible] = useVisible();
+  const sections = shared!.sections;
+  return (
+    <>
+      <ScreenHead title={title} />
+      <TrafficCard />
+      <div className={GRID}>
+        <PagesPanel />
+        <SourcesPanel />
+      </div>
+      <div ref={lowerRef} className={GRID}>
+        <PlacesPanel enabled={lowerVisible} />
+        <DevicesPanel enabled={lowerVisible} />
+      </div>
+      <div ref={ref}>
+        {visible && (
+          <>
+            {sections.events && (
+              <div className="mt-[18px]">
+                <EventsPanel />
+              </div>
+            )}
+            {sections.goals && (
+              <>
+                <h2 className="mb-3.5 mt-9 text-[20px]">Goals</h2>
+                <GoalsSection />
+              </>
+            )}
+            {sections.funnels && (
+              <>
+                <h2 className="mb-3.5 mt-9 text-[20px]">Funnels</h2>
+                <FunnelsSection />
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </>
   );
 }

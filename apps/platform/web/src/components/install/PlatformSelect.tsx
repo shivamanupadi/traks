@@ -73,10 +73,10 @@ export function PlatformSelect({
   const current = guides.find(g => g.slug === value) ?? guides[0];
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex h-10 w-full items-center gap-2.5 rounded-2xl bg-[#F2F1ED] px-3.5 text-left text-[13px] font-medium text-[#3D3B4F] hover:bg-[#E6E4DE] transition-colors cursor-pointer focus:outline-none focus-visible:bg-white focus-visible:shadow-[inset_0_0_0_1.5px_var(--ring)]">
+      <DropdownMenuTrigger className="flex h-11 w-full items-center gap-2.5 rounded-[11px] px-[14px] text-left font-semibold shadow-[inset_0_0_0_1px_var(--well2)] hover:bg-well">
         <PlatformLogo slug={current.slug} />
         <span className="min-w-0 flex-1 truncate">{current.name}</span>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#9B9590]" />
+        <ChevronDown className="h-4 w-4 shrink-0 text-faint" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-72 w-full overflow-y-auto">
         {guides.map(g => {
@@ -85,14 +85,11 @@ export function PlatformSelect({
             <DropdownMenuItem
               key={g.slug}
               onClick={() => onChange(g.slug)}
-              className={cn(
-                'gap-2.5 py-2 text-[12.5px]',
-                on ? 'font-semibold text-[#3D3B4F]' : 'text-[#6E6C7C]'
-              )}
+              className={cn('gap-2.5', on ? 'font-semibold text-ink' : 'text-soft')}
             >
               <PlatformLogo slug={g.slug} />
               <span className="min-w-0 flex-1 truncate">{g.name}</span>
-              {on && <Check className="h-3.5 w-3.5 shrink-0" />}
+              {on && <Check className="h-4 w-4 shrink-0" />}
             </DropdownMenuItem>
           );
         })}

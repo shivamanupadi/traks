@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Eye, PenLine, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Segmented } from '@/components/shell/Page';
 import {
   Dialog,
   DialogContent,
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
 
-/** Shared by the API tokens tab and the MCP server page's token step. */
+/** Shared by the API tokens page and the MCP server page's token step. */
 
 export type TokenScope = 'read' | 'manage';
 
@@ -101,41 +102,41 @@ export function CreateTokenModal({
           <DialogBody>
             <div className="space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-[12px] font-semibold text-[#6E6C7C]">Name</span>
+                <span className="mb-2 block font-semibold">Name</span>
                 <Input
                   autoFocus
                   placeholder={defaultName || 'e.g. Claude Code'}
                   value={name}
                   maxLength={100}
                   onChange={e => setName(e.target.value)}
-                  className="h-10 bg-[#F2F1ED] px-4 text-[13px] focus:shadow-[inset_0_0_0_1.5px_var(--ring)]"
                 />
               </label>
               <div>
-                <span className="mb-1.5 block text-[12px] font-semibold text-[#6E6C7C]">Scope</span>
-                <ScopeToggle value={scope} onChange={setScope} />
-                <p className="mt-2 text-[12px] leading-relaxed text-[#9B9590]">
+                <span className="mb-2 block font-semibold">What it can do</span>
+                <Segmented
+                  label="What it can do"
+                  className="flex"
+                  value={scope}
+                  onChange={setScope}
+                  options={[
+                    { value: 'manage', label: 'Manage' },
+                    { value: 'read', label: 'Read-only' },
+                  ]}
+                />
+                <p className="mt-2 text-soft">
                   Manage can create and edit goals and funnels. Read-only sees stats.
                   {hint && <> {hint}</>}
                 </p>
               </div>
-              {create.error && (
-                <p className="text-[12px] text-[#e07a5f]">{(create.error as Error).message}</p>
-              )}
+              {create.error && <p className="text-dn">{(create.error as Error).message}</p>}
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="ghost" size="sm" onClick={close}>
+            <Button type="button" variant="ghost" onClick={close}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={name.trim().length === 0}
-              isLoading={create.isPending}
-              className="text-[12px] px-4"
-            >
-              <Plus className="h-3.5 w-3.5" />
+            <Button type="submit" disabled={name.trim().length === 0} isLoading={create.isPending}>
+              <Plus className="h-4 w-4" />
               Create token
             </Button>
           </DialogFooter>
@@ -145,49 +146,18 @@ export function CreateTokenModal({
   );
 }
 
-/** Flat two-way switch: inset track, white active segment with a hairline. */
-export function ScopeToggle({
-  value,
-  onChange,
-}: {
-  value: TokenScope;
-  onChange: (s: TokenScope) => void;
-}): ReactElement {
-  const seg = (s: TokenScope, label: string): ReactElement => (
-    <button
-      type="button"
-      onClick={() => onChange(s)}
-      aria-pressed={value === s}
-      className={`rounded-full px-3 py-[5px] text-[12px] transition-colors cursor-pointer ${
-        value === s
-          ? 'bg-white font-semibold text-[#3D3B4F] shadow-[inset_0_0_0_1px_#E6E4DE]'
-          : 'text-[#6E6C7C] hover:text-[#3D3B4F]'
-      }`}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <div className="inline-flex rounded-full bg-[#F2F1ED] p-[3px]">
-      {seg('manage', 'Manage')}
-      {seg('read', 'Read-only')}
-    </div>
-  );
-}
-
 /**
- * What a token (or tool) is allowed to do - a label, not a control: square-ish
- * corners, a tint instead of a solid fill, and an icon for the permission.
+ * What a token may do: a label, so it has no box to press.
  */
 export function ScopePill({ scope }: { scope: TokenScope }): ReactElement {
   return scope === 'manage' ? (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-[#28E99F]/20 px-1.5 py-0.5 text-[11px] font-medium text-[#3D3B4F]">
-      <PenLine className="h-3 w-3" strokeWidth={2} aria-hidden />
+    <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold">
+      <PenLine className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
       Manage
     </span>
   ) : (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-[#F2F1ED] px-1.5 py-0.5 text-[11px] font-medium text-[#6E6C7C]">
-      <Eye className="h-3 w-3" strokeWidth={2} aria-hidden />
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-soft">
+      <Eye className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
       Read-only
     </span>
   );

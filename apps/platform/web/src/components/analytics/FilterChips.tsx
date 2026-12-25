@@ -1,31 +1,9 @@
-import type { ReactElement } from 'react';
-import { Filter, X } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { parsePropsFilter } from '@traks/shared';
 import type { AnalyticsFilters } from '@/lib/api';
+import { FILTER_LABELS } from '@/lib/filters';
 import { countryName } from './CountryFlag';
-
-export const FILTER_LABELS: Record<keyof AnalyticsFilters, string> = {
-  page: 'Page',
-  source: 'Source',
-  utmSource: 'UTM Source',
-  utmMedium: 'UTM Medium',
-  utmCampaign: 'UTM Campaign',
-  country: 'Country',
-  region: 'Region',
-  city: 'City',
-  browser: 'Browser',
-  os: 'OS',
-  device: 'Device',
-  props: 'Property',
-};
-
-/** One-line text for a filter, e.g. "Country: Germany" or "spaceid: a · eventid: b". */
-export function describeFilter(key: keyof AnalyticsFilters, value: string): string {
-  if (key === 'props') {
-    return (parsePropsFilter(value) ?? []).map(([k, v]) => `${k}: ${v}`).join(' · ');
-  }
-  return `${FILTER_LABELS[key] ?? key}: ${key === 'country' ? countryName(value) : value}`;
-}
 
 /** One chip: a filter key, or one property of the props filter. */
 interface Chip {
@@ -43,6 +21,7 @@ export function FilterChips({
   onClear,
   clearLabel = 'Clear all',
   alwaysShowClear = false,
+  children,
 }: {
   filters: AnalyticsFilters;
   onRemove: (key: keyof AnalyticsFilters) => void;
@@ -52,6 +31,8 @@ export function FilterChips({
   clearLabel?: string;
   /** Show the clear action even with a single chip. */
   alwaysShowClear?: boolean;
+  /** Extra actions between the chips and the clear button. */
+  children?: ReactNode;
 }): ReactElement | null {
   const entries = Object.entries(filters).filter(([, v]) => v) as [
     keyof AnalyticsFilters,
@@ -79,27 +60,29 @@ export function FilterChips({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Filter className="h-3.5 w-3.5 text-[#9B9590]" strokeWidth={1.7} />
       {chips.map(chip => (
         <span
           key={chip.id}
-          className="flex items-center gap-1.5 rounded-full bg-muted py-1 pl-3 pr-1.5 text-[12px] text-[#3D3B4F]"
+          className="inline-flex h-[34px] max-w-full items-center gap-1.5 rounded-[10px] bg-wash pl-3 pr-1 text-[13.5px]"
         >
-          <span className="text-[#9B9590]">{chip.label}</span>
-          <span className="max-w-[180px] truncate font-medium">{chip.value}</span>
+          <span className="shrink-0 text-soft">{chip.label}</span>
+          <span className="max-w-[220px] truncate font-semibold" title={chip.value}>
+            {chip.value}
+          </span>
           <button
             onClick={chip.remove}
-            className="flex h-4.5 w-4.5 items-center justify-center rounded-full hover:bg-[#E6E4DE] transition-colors cursor-pointer"
-            title="Remove filter"
+            aria-label={`Remove ${chip.label} filter`}
+            className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[7px] hover:bg-canvas/60"
           >
-            <X className="h-3 w-3 text-[#9B9590]" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </span>
       ))}
+      {children}
       {(alwaysShowClear || chips.length > 1) && (
         <button
           onClick={onClear}
-          className="text-[12px] text-[#9B9590] hover:text-[#3D3B4F] transition-colors cursor-pointer"
+          className="h-[34px] rounded-[10px] px-3 text-[13.5px] font-semibold text-soft hover:bg-well hover:text-ink"
         >
           {clearLabel}
         </button>

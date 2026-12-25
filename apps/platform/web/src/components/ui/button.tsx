@@ -1,30 +1,28 @@
 import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { motion, type HTMLMotionProps } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-all duration-200 cursor-pointer outline-none disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed',
+  'inline-flex items-center justify-center gap-[7px] whitespace-nowrap rounded-[11px] text-[14px] font-semibold transition-colors active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground font-bold hover:-translate-y-px',
-        dark: 'bg-[#3D3B4F] text-white font-semibold hover:bg-[#2C2B3B] hover:-translate-y-px',
-        destructive: 'bg-destructive text-white hover:bg-destructive/90',
-        outline:
-          'bg-white text-[#9B9590] shadow-[inset_0_0_0_1px_var(--border)] hover:text-foreground hover:shadow-[inset_0_0_0_1px_#C7C6D2]',
-        secondary: 'bg-muted text-foreground hover:bg-muted/80',
-        ghost: 'hover:bg-muted hover:text-foreground',
-        link: 'text-foreground underline-offset-4 hover:underline',
+        default: 'bg-pri text-onp hover:bg-[color-mix(in_srgb,var(--p)_88%,var(--ink))]',
+        dark: 'bg-ink text-canvas hover:bg-ink/85',
+        destructive: 'bg-dn text-canvas hover:bg-dn/85',
+        outline: 'text-ink shadow-[inset_0_0_0_1px_var(--line)] hover:bg-well',
+        secondary: 'bg-well text-ink hover:bg-well2',
+        ghost: 'text-ink hover:bg-well',
+        link: 'text-pt underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-5 py-2',
-        sm: 'h-9 px-4 text-xs',
-        lg: 'h-11 px-6',
-        xl: 'h-12 px-8 text-base',
-        icon: 'h-10 w-10',
+        default: 'h-[38px] px-3.5',
+        sm: 'h-9 px-3 text-[13px]',
+        lg: 'h-11 px-5',
+        xl: 'h-[46px] px-6',
+        icon: 'h-[38px] w-[38px]',
       },
     },
     defaultVariants: {
@@ -51,13 +49,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
 
     return (
-      <motion.button
+      <button
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={disabled || isLoading}
-        whileTap={{ scale: 0.98 }}
-        transition={{ duration: 0.15, ease: [0.4, 0, 0.2, 1] }}
-        {...(props as HTMLMotionProps<'button'>)}
+        {...props}
       >
         {isLoading ? (
           <>
@@ -67,7 +63,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ) : (
           children
         )}
-      </motion.button>
+      </button>
     );
   }
 );

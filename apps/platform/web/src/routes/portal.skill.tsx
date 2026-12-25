@@ -1,7 +1,8 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Bot, Check, Copy, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CodeBlock, CopyButton, PageHead, SettingRow } from '@/components/shell/Page';
 import { skillMarkdown } from '@/lib/skill';
 import { useCollectUrl } from '@/lib/config';
 
@@ -19,13 +20,6 @@ function SkillPage(): ReactElement {
   const origin = window.location.origin;
   const markdown = skillMarkdown(origin, collectUrl ?? origin);
   const mcpCommand = `claude mcp add --transport http traks ${origin}/api/mcp --header "Authorization: Bearer <token>"`;
-  const [copied, setCopied] = useState<string | null>(null);
-
-  const copy = async (text: string, tag: string): Promise<void> => {
-    await navigator.clipboard.writeText(text);
-    setCopied(tag);
-    setTimeout(() => setCopied(null), 2000);
-  };
 
   const download = (): void => {
     const blob = new Blob([markdown], { type: 'text/markdown' });
@@ -38,76 +32,52 @@ function SkillPage(): ReactElement {
   };
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2.5 text-[26px] font-bold text-[#3D3B4F] tracking-[-0.02em]">
-            <Bot className="h-6 w-6" strokeWidth={1.8} />
-            Agent skill
-          </h1>
-          <p className="mt-1 max-w-[62ch] text-[14px] text-[#9B9590]">
-            Drop this SKILL.md into your project&rsquo;s{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 text-[12px]">
-              .claude/skills/traks/
-            </code>{' '}
-            folder and connect the MCP server. Your coding agent can then instrument your
-            site&rsquo;s code and configure goals and funnels here, in one task. Mint the API token
-            in{' '}
+    <div>
+      <PageHead
+        eyebrow="Agent skill"
+        title="Teach your coding agent Traks"
+        sub="With this file and the MCP server, it adds Traks to your code and sets up matching goals and funnels in one go."
+        actions={
+          <>
+            <CopyButton text={markdown} label="Copy text" />
+            <Button onClick={download}>
+              <Download className="h-4 w-4" />
+              Download SKILL.md
+            </Button>
+          </>
+        }
+      />
+
+      <SettingRow title="Save the file" hint="In your project, at this path.">
+        <CodeBlock label="Path" code=".claude/skills/traks/SKILL.md" />
+      </SettingRow>
+      <SettingRow
+        title="Connect the MCP server"
+        hint={
+          <>
+            Get a token on the{' '}
             <Link
               to="/portal/mcp"
-              className="font-semibold text-[#3D3B4F] underline-offset-2 hover:underline"
+              className="font-semibold text-ink underline-offset-2 hover:underline"
             >
-              the MCP server tab
+              MCP server page
             </Link>
             .
-          </p>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button variant="ghost" onClick={() => void copy(markdown, 'md')} className="text-[13px]">
-            {copied === 'md' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied === 'md' ? 'Copied' : 'Copy markdown'}
-          </Button>
-          <Button onClick={download} className="text-[13px] px-5">
-            <Download className="h-3.5 w-3.5" />
-            Download SKILL.md
-          </Button>
-        </div>
-      </div>
-
-      {/* Connect command */}
-      <div className="mb-6 rounded-[20px] bg-white p-5 shadow-float">
-        <p className="mb-2 text-[12px] font-semibold text-[#3D3B4F]">Connect the MCP server</p>
-        <div className="flex items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-lg bg-[#F2F1ED] px-3 py-2.5 font-mono text-[11.5px] text-[#6E6C7C]">
-            {mcpCommand}
-          </code>
-          <Button
-            variant="ghost"
-            onClick={() => void copy(mcpCommand, 'cmd')}
-            className="shrink-0 text-[12px]"
+          </>
+        }
+      >
+        <CodeBlock label="Terminal" code={mcpCommand} />
+      </SettingRow>
+      <SettingRow title="What it says" hint="Your own addresses are already filled in.">
+        <div className="overflow-hidden rounded-[14px] shadow-float">
+          <pre
+            tabIndex={0}
+            className="max-h-[560px] overflow-y-auto whitespace-pre-wrap px-[18px] py-4 font-mono text-[13px] leading-relaxed [overflow-wrap:anywhere]"
           >
-            {copied === 'cmd' ? (
-              <Check className="h-3.5 w-3.5" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
-            {copied === 'cmd' ? 'Copied' : 'Copy'}
-          </Button>
+            {markdown}
+          </pre>
         </div>
-      </div>
-
-      {/* The skill itself */}
-      <div className="overflow-hidden rounded-[20px] bg-white shadow-float">
-        <div className="flex items-center justify-between border-b border-[#EEEDE9] px-5 py-3">
-          <span className="font-mono text-[11.5px] text-[#9B9590]">SKILL.md</span>
-          <span className="text-[11px] text-[#B5B0AA]">
-            Your instance URLs are already filled in
-          </span>
-        </div>
-        <pre className="max-h-[560px] overflow-y-auto whitespace-pre-wrap px-5 py-4 font-mono text-[12px] leading-relaxed text-[#3D3B4F]">
-          {markdown}
-        </pre>
-      </div>
-    </main>
+      </SettingRow>
+    </div>
   );
 }

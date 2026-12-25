@@ -1,15 +1,17 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, Copy, Download, Plus } from 'lucide-react';
+import { Check, ChevronDown, Download, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { CodeBlock, CopyButton, PageHead, SettingRow } from '@/components/shell/Page';
+import { CreateTokenModal, maskedToken, type TokenRow } from '@/components/tokens/tokens';
 import {
-  CreateTokenModal,
-  ScopePill,
-  maskedToken,
-  type TokenRow,
-} from '@/components/tokens/tokens';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { api } from '@/lib/api';
 import { useWorkspace } from '@/lib/workspace';
 import { useCollectUrl } from '@/lib/config';
@@ -153,14 +155,10 @@ const TOOLS: { name: string; desc: string; manage?: boolean }[] = [
 
 /* ── page ───────────────────────────────────────────────────────── */
 
-const CARD = 'rounded-[20px] bg-white shadow-float';
-const EYEBROW = 'text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#9B9590]';
-
 /**
- * MCP server: the endpoint strip, then a guided "connect a client" stepper
- * (pick a client, pick or mint a token, paste that client's config, add the
- * skill) beside the tool reference. Tokens themselves are managed on the API
- * tokens tab.
+ * MCP server: the address, then four steps (pick a client, pick or create a
+ * token, paste that client's config, add the skill) and what an agent can do
+ * once connected. Tokens themselves are managed on the API tokens page.
  */
 function McpPage(): ReactElement {
   const queryClient = useQueryClient();
@@ -175,7 +173,6 @@ function McpPage(): ReactElement {
    *  can be embedded in the snippet (stored tokens are hashed, suffix-only). */
   const [minted, setMinted] = useState<{ id: string; secret: string } | null>(null);
   const [creating, setCreating] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
 
   // Only this workspace's tokens (plus legacy unscoped ones, which apply
   // everywhere and must stay revocable from somewhere).
@@ -189,12 +186,6 @@ function McpPage(): ReactElement {
 
   const invalidate = (): void => {
     queryClient.invalidateQueries({ queryKey: ['api-tokens'] });
-  };
-
-  const copy = async (text: string, tag: string): Promise<void> => {
-    await navigator.clipboard.writeText(text);
-    setCopied(tag);
-    setTimeout(() => setCopied(null), 2000);
   };
 
   const selected = tokens.find(t => t.id === tokenId);
@@ -218,206 +209,176 @@ function McpPage(): ReactElement {
     URL.revokeObjectURL(url);
   };
 
-  const CopyButton = ({ text, tag }: { text: string; tag: string }): ReactElement => (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => void copy(text, tag)}
-      className="h-8 shrink-0 rounded-full px-3 text-[12px] text-[#3D3B4F]"
-    >
-      {copied === tag ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied === tag ? 'Copied' : 'Copy'}
-    </Button>
-  );
+  const reads = TOOLS.filter(t => !t.manage);
+  const changes = TOOLS.filter(t => t.manage);
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-      <div className="mb-6">
-        <h1 className="text-[26px] font-bold text-[#3D3B4F] tracking-[-0.02em]">MCP server</h1>
-        <p className="mt-1 max-w-[62ch] text-[14px] text-[#9B9590]">
-          Give Claude Code and other agents their own analytics tools: read stats, set up goals and
-          funnels, pull the tracking snippet.
-        </p>
-      </div>
+    <div>
+      <PageHead
+        eyebrow="MCP server"
+        title="Connect your AI to Traks"
+        sub="It can read your numbers, set up goals and funnels, and fetch the tracking code."
+      />
 
-      {/* Endpoint - always visible, independent of the steps below */}
-      <div className={`${CARD} flex flex-wrap items-center justify-between gap-4 p-5`}>
-        <div className="min-w-0 flex-1 basis-full sm:basis-0">
-          <span className={`${EYEBROW} mb-2 block`}>Your MCP endpoint</span>
-          <div className="flex items-center gap-2.5">
-            <code className="min-w-0 flex-1 truncate rounded-[10px] bg-[#F2F1ED] px-3.5 py-2.5 font-mono text-[12.5px] text-[#3D3B4F]">
-              {mcpUrl}
-            </code>
-            <CopyButton text={mcpUrl} tag="url" />
-          </div>
+      <SettingRow title="Address" hint="Streamable HTTP, with a token as the bearer.">
+        <div className="flex items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-[11px] bg-well px-[14px] py-[9px] font-mono text-[13px]">
+            {mcpUrl}
+          </code>
+          <CopyButton text={mcpUrl} />
         </div>
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:block sm:text-right">
-          <span className="inline-flex rounded-full bg-[#E3F6EE] px-2.5 py-0.5 text-[11.5px] font-bold text-[#123326]">
-            {TOOLS.length} tools available
-          </span>
-          <p className="text-[11.5px] text-[#9B9590] sm:mt-1.5">
-            Streamable HTTP · Bearer token auth
-          </p>
-        </div>
-      </div>
+      </SettingRow>
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[7fr_5fr]">
-        {/* Guided setup */}
-        <div className={`${CARD} p-5 sm:p-6`}>
-          <h2 className="mb-5 text-[15px] font-semibold text-[#3D3B4F]">Connect a client</h2>
-
-          <div className="grid grid-cols-[26px_1fr] gap-x-3.5">
-            <Step n={1} done>
-              <p className="pt-0.5 text-[13.5px] font-semibold text-[#3D3B4F]">
-                Choose your client
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {CLIENTS.map(c => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setClient(c.id)}
-                    className={cn(
-                      'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors cursor-pointer',
-                      client === c.id
-                        ? 'bg-[#3D3B4F] font-semibold text-white'
-                        : 'border border-[#E6E4DE] bg-white font-medium text-[#6E6C7C] hover:bg-[#F2F1ED] hover:text-[#3D3B4F]'
-                    )}
-                  >
-                    <img
-                      src={c.icon}
-                      alt=""
-                      className={cn('h-3.5 w-3.5', client === c.id && 'brightness-0 invert')}
-                    />
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            </Step>
-
-            <Step n={2} done={tokenDone}>
-              <p className="pt-0.5 text-[13.5px] font-semibold text-[#3D3B4F]">Pick a token</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                <div className="relative min-w-0 flex-1 basis-full sm:basis-0">
-                  <select
-                    value={tokenId}
-                    onChange={e => {
-                      setTokenId(e.target.value);
-                      if (minted && e.target.value !== minted.id) setMinted(null);
-                    }}
-                    disabled={!current}
-                    className="h-10 w-full cursor-pointer appearance-none rounded-[10px] bg-[#F2F1ED] pl-4 pr-9 text-[13px] text-[#3D3B4F] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--ring)] disabled:cursor-default"
-                  >
-                    <option value="">Select a token…</option>
-                    {tokens.map(t => (
-                      <option key={t.id} value={t.id}>
-                        {maskedToken(t.suffix)} · {t.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9B9590]" />
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCreating(true)}
-                  disabled={!current}
-                  className="h-10 rounded-full px-4 text-[12px] text-[#3D3B4F]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Create token
-                </Button>
-              </div>
-              {minted ? (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className="text-[12px] font-medium text-[#1C9C6C]">
-                    New token is filled into the config below. It is shown only until you leave this
-                    page.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void copy(minted.secret, 'secret')}
-                    className="text-[12px] text-[#6E6C7C] underline-offset-2 hover:underline cursor-pointer"
-                  >
-                    {copied === 'secret' ? 'Copied' : 'Copy token'}
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-2 text-[12px] leading-relaxed text-[#9B9590]">
-                  Stored tokens are hashed, so an existing token leaves a blank to fill in. Create
-                  one here to get a paste-ready config.{' '}
-                  <Link
-                    to="/portal/tokens"
-                    className="font-semibold text-[#6E6C7C] underline-offset-2 hover:text-[#3D3B4F] hover:underline"
-                  >
-                    Manage tokens
-                  </Link>
-                </p>
+      <SettingRow title={<Step n={1} done text="Pick your client" />}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Client">
+          {CLIENTS.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={client === c.id}
+              onClick={() => setClient(c.id)}
+              className={cn(
+                'flex h-[54px] items-center gap-3 rounded-[13px] px-4 text-left font-semibold transition-shadow',
+                client === c.id
+                  ? 'bg-wash shadow-[inset_0_0_0_2px_var(--p)]'
+                  : 'shadow-[inset_0_0_0_1px_var(--line)] hover:bg-well'
               )}
-            </Step>
-
-            <Step n={3} done={false}>
-              <div className="flex items-center justify-between gap-3 pt-0.5">
-                <p className="text-[13.5px] font-semibold text-[#3D3B4F]">{cfg.title}</p>
-                <CopyButton text={cfg.snippet} tag="cmd" />
-              </div>
-              <pre className="mt-2 overflow-x-auto rounded-xl border border-[#E6E4DE] bg-white px-4 py-3.5 font-mono text-[12px] leading-[1.7] text-[#3D3B4F]">
-                {cfg.snippet}
-              </pre>
-              <p className="mt-2 text-[12px] leading-relaxed text-[#9B9590]">{cfg.hint}</p>
-            </Step>
-
-            <Step n={4} done={false} last>
-              <p className="pt-0.5 text-[13.5px] font-semibold text-[#3D3B4F]">Give it the skill</p>
-              <p className="mt-1 text-[12px] leading-relaxed text-[#9B9590]">
-                SKILL.md teaches the agent to instrument your site and use these tools well. Put it
-                in{' '}
-                <code className="rounded bg-[#F2F1ED] px-1.5 py-0.5 font-mono text-[11px] text-[#3D3B4F]">
-                  .claude/skills/traks/
-                </code>
-                .
-              </p>
-              <div className="mt-2.5 flex items-center gap-2">
-                <Button variant="dark" size="sm" onClick={downloadSkill} className="text-[12px]">
-                  <Download className="h-3.5 w-3.5" />
-                  Download SKILL.md
-                </Button>
-                <Button asChild variant="ghost" size="sm" className="text-[12px]">
-                  <Link to="/portal/skill">View</Link>
-                </Button>
-              </div>
-            </Step>
-          </div>
-        </div>
-
-        {/* Tools reference */}
-        <div className={`${CARD} p-5 sm:p-6`}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold text-[#3D3B4F]">Tools</h2>
-            <span className="rounded-full bg-[#E3F6EE] px-2.5 py-0.5 text-[11.5px] font-bold text-[#123326]">
-              {TOOLS.length}
-            </span>
-          </div>
-          <p className="mt-1 text-[13px] leading-relaxed text-[#9B9590]">
-            What a connected agent can do, scoped by the token it authenticates with.
-          </p>
-          <div className="mt-3">
-            {TOOLS.map((t, i) => (
-              <div
-                key={t.name}
+            >
+              <img
+                src={c.icon}
+                alt=""
                 className={cn(
-                  'flex items-baseline gap-2.5 py-2',
-                  i > 0 && 'border-t border-[#F2F1ED]'
+                  'h-5 w-5 shrink-0',
+                  (c.id === 'cursor' || c.id === 'windsurf') && 'dark:invert'
                 )}
-              >
-                <code className="font-mono text-[12px] font-semibold text-[#3D3B4F]">{t.name}</code>
-                <span className="min-w-0 flex-1 text-[12px] text-[#6E6C7C]">{t.desc}</span>
-                {t.manage && <ScopePill scope="manage" />}
-              </div>
-            ))}
-          </div>
+              />
+              <span className="truncate">{c.label}</span>
+            </button>
+          ))}
         </div>
-      </div>
+      </SettingRow>
+
+      <SettingRow
+        title={<Step n={2} done={tokenDone} text="Pick a token" />}
+        hint={
+          <Link to="/portal/tokens" className="underline-offset-2 hover:text-ink hover:underline">
+            Manage tokens
+          </Link>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-0 flex-1 basis-[260px]">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={!current}
+                aria-label="Token"
+                className="flex h-11 w-full items-center gap-2 rounded-[11px] px-[14px] text-left shadow-[inset_0_0_0_1px_var(--well2)] hover:bg-well disabled:opacity-50"
+              >
+                <span className={cn('min-w-0 flex-1 truncate', !selected && 'text-faint')}>
+                  {selected
+                    ? `${selected.name} (${maskedToken(selected.suffix)})`
+                    : 'Select a token'}
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-faint" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-full">
+                {tokens.length === 0 ? (
+                  <p className="px-2.5 py-2 text-soft">
+                    {tokensQ.isPending
+                      ? 'Loading…'
+                      : tokensQ.isError
+                        ? 'Couldn’t load your tokens.'
+                        : 'No tokens yet. Create one.'}
+                  </p>
+                ) : (
+                  tokens.map(t => (
+                    <DropdownMenuItem
+                      key={t.id}
+                      onClick={() => {
+                        // Picking the chosen one again clears it.
+                        setTokenId(t.id === tokenId ? '' : t.id);
+                        if (minted && (t.id !== minted.id || t.id === tokenId)) setMinted(null);
+                      }}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{t.name}</span>
+                        <span className="block truncate font-mono text-[12.5px] text-soft">
+                          {maskedToken(t.suffix)}
+                        </span>
+                      </span>
+                      {t.id === tokenId && <Check className="h-4 w-4 shrink-0" />}
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <Button
+            variant="outline"
+            size="lg"
+            className="px-4"
+            onClick={() => setCreating(true)}
+            disabled={!current}
+          >
+            <Plus className="h-4 w-4" />
+            Create token
+          </Button>
+        </div>
+        {minted ? (
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="text-up">
+              Your new token is in the code below. It is shown only until you leave this page.
+            </p>
+            <CopyButton
+              text={minted.secret}
+              label="Copy token"
+              variant="ghost"
+              className="h-8 px-2.5"
+            />
+          </div>
+        ) : (
+          <p className="mt-2.5 text-soft">
+            {selected
+              ? 'Traks can’t show this token again, so paste it into the code yourself.'
+              : 'Create one here and the code below is ready to paste.'}
+          </p>
+        )}
+      </SettingRow>
+
+      <SettingRow title={<Step n={3} text={cfg.title} />} hint={cfg.hint}>
+        <CodeBlock
+          label={client === 'claude-code' ? 'Terminal' : 'JSON'}
+          code={cfg.snippet}
+          wrap={client === 'claude-code'}
+        />
+      </SettingRow>
+
+      <SettingRow
+        title={<Step n={4} text="Give it the skill" />}
+        hint="Teaches your agent to add Traks to your code."
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={downloadSkill}>
+            <Download className="h-4 w-4" />
+            Download SKILL.md
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/portal/skill">Read it</Link>
+          </Button>
+        </div>
+        <p className="mt-2.5 text-soft">
+          Put it in <code className="font-mono text-[13px] text-ink">.claude/skills/traks/</code> in
+          your project.
+        </p>
+      </SettingRow>
+
+      <SettingRow
+        title={`${TOOLS.length} tools`}
+        hint="What a connected agent can do, within its token."
+      >
+        <ToolList title="Any token" tools={reads} />
+        <ToolList title="Tokens that can manage" tools={changes} />
+      </SettingRow>
 
       {current && (
         <CreateTokenModal
@@ -426,7 +387,7 @@ function McpPage(): ReactElement {
           workspaceId={current.id}
           workspaceName={current.name}
           defaultName={CLIENTS.find(c => c.id === client)?.label ?? ''}
-          hint="The new token drops straight into step 2 and the config snippet."
+          hint="The new token goes straight into the code on this page."
           onCreated={(token, secret) => {
             setMinted({ id: token.id, secret });
             setTokenId(token.id);
@@ -434,42 +395,41 @@ function McpPage(): ReactElement {
           }}
         />
       )}
-    </main>
+    </div>
   );
 }
 
 /* ── pieces ─────────────────────────────────────────────────────── */
 
-/** One stepper row: number disc (mint check when done) with a hairline rail
- *  down to the next step, and the step body. Rendered as two grid cells so
- *  every row shares the same rail column. */
-function Step({
-  n,
-  done,
-  last = false,
-  children,
-}: {
-  n: number;
-  done: boolean;
-  last?: boolean;
-  children: ReactNode;
-}): ReactElement {
+/** A step's number and name; the number turns into a tick once it is done. */
+function Step({ n, text, done }: { n: number; text: string; done?: boolean }): ReactElement {
   return (
-    <>
-      <div className="flex flex-col items-center">
-        <span
-          className={cn(
-            'flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-[11px] font-bold',
-            done
-              ? 'bg-mint text-[#123326]'
-              : 'border-[1.5px] border-[#D9D6CF] bg-white text-[#9B9590]'
-          )}
-        >
-          {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : n}
-        </span>
-        {!last && <span className="mt-1.5 w-px flex-1 bg-[#E6E4DE]" />}
-      </div>
-      <div className={cn('min-w-0', !last && 'pb-6')}>{children}</div>
-    </>
+    <span className="flex items-start gap-2.5">
+      <span
+        className={cn(
+          'mt-px grid h-[21px] w-[21px] shrink-0 place-items-center rounded-full text-[12px] font-bold',
+          done ? 'bg-pri text-onp' : 'bg-well2 text-ink'
+        )}
+      >
+        {done ? <Check className="h-3 w-3" strokeWidth={3.2} /> : n}
+      </span>
+      {text}
+    </span>
+  );
+}
+
+function ToolList({ title, tools }: { title: string; tools: typeof TOOLS }): ReactElement {
+  return (
+    <div className="mb-6 last:mb-0">
+      <h3 className="mb-1.5 text-[14px]">{title}</h3>
+      <ul className="grid gap-x-8 lg:grid-cols-2">
+        {tools.map(t => (
+          <li key={t.name} className="border-t border-line py-2.5">
+            <code className="block font-mono text-[13px] font-semibold">{t.name}</code>
+            <span className="text-[13.5px] text-soft">{t.desc}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

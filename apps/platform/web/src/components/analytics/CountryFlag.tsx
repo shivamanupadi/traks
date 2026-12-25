@@ -31,7 +31,7 @@ export function CountryFlag({ code }: { code?: string | null }): ReactElement {
   const cc = flagCode(code);
   const [failedCode, setFailedCode] = useState<string | null>(null);
   if (!cc || failedCode === cc) {
-    return <Globe className="h-3.5 w-3.5 text-[#B5B0AA]" strokeWidth={1.7} />;
+    return <Globe className="h-3.5 w-3.5 text-faint" strokeWidth={1.7} />;
   }
   return (
     <img
@@ -40,7 +40,7 @@ export function CountryFlag({ code }: { code?: string | null }): ReactElement {
       loading="lazy"
       draggable={false}
       onError={() => setFailedCode(cc)}
-      className="h-3.5 w-[18px] rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(61,59,79,0.08)]"
+      className="h-3.5 w-[18px] rounded-[2px] object-cover shadow-[0_0_0_1px_var(--line)]"
     />
   );
 }

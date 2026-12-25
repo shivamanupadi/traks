@@ -6,9 +6,5 @@ export const Route = createRootRoute({
 });
 
 function RootLayout(): ReactElement {
-  return (
-    <div className="min-h-screen bg-background">
-      <Outlet />
-    </div>
-  );
+  return <Outlet />;
 }

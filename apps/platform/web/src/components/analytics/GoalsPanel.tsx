@@ -1,8 +1,8 @@
 import { useState, type ReactElement } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Target, AlertCircle, Plus, MoreHorizontal, Pencil, Copy, Trash2 } from 'lucide-react';
+import { Plus, MoreHorizontal, Pencil, Copy, Trash2 } from 'lucide-react';
 import type { GoalStat } from '@traks/shared';
-import { cn, formatNumber } from '@/lib/utils';
+import { cn, formatCount } from '@/lib/utils';
 import { api } from '@/lib/api';
 import {
   DropdownMenu,
@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { GoalDef } from './GoalFormModal';
+import { PanelError } from './PanelCard';
 import { TypeChip } from './TypeChip';
 
 interface GoalsPanelProps {
@@ -19,12 +20,13 @@ interface GoalsPanelProps {
   isLoading: boolean;
   isError?: boolean;
   /** The manage callbacks are absent for view-only members, which hides the
-   *  tile menus, the "New goal" tile, and "All goals". */
+   *  tile menus and the "New goal" tile. */
   onAdd?: () => void;
   onEdit?: (goal: GoalDef) => void;
   onDuplicate?: (goal: GoalDef) => void;
-  onManage?: () => void;
-  className?: string;
+  /** Still showing the last period's rates. */
+  isStale?: boolean;
+  onRetry?: () => void;
 }
 
 /** "signup · plan=pro" or "/docs/*": the rule a goal matches, in one line. */
@@ -37,7 +39,7 @@ function ruleLabel(goal: GoalStat): string {
 /**
  * Goal scorecards: one tile per goal with its conversion rate up front and a
  * meter filled to that rate. Each tile's menu edits, duplicates, or deletes
- * it in place; "All goals" opens the goals drawer.
+ * it in place.
  */
 export function GoalsPanel({
   siteId,
@@ -47,8 +49,8 @@ export function GoalsPanel({
   onAdd,
   onEdit,
   onDuplicate,
-  onManage,
-  className,
+  isStale,
+  onRetry,
 }: GoalsPanelProps): ReactElement {
   const queryClient = useQueryClient();
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -67,108 +69,74 @@ export function GoalsPanel({
   });
 
   const canManage = Boolean(onEdit);
-  const hasGoals = Boolean(goals && goals.length > 0);
   // Every goal gets a tile: view-only members have no drawer to reach a
   // capped-off remainder.
   const sorted = [...(goals ?? [])].sort((a, b) => b.uniques - a.uniques);
 
   return (
-    <div className={cn('rounded-[20px] bg-white p-5 shadow-float sm:p-6', className)}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-bold tracking-[-0.01em] text-[#3D3B4F]">Goals</h3>
-        <div className="flex items-center gap-2">
-          {onManage && hasGoals && (
-            <button
-              onClick={onManage}
-              className="rounded-full border border-[#E6E4DE] px-3.5 py-1.5 text-[12px] font-semibold text-[#6E6C7C] hover:bg-[#F2F1ED] hover:text-[#3D3B4F] transition-colors cursor-pointer"
-            >
-              All goals
-            </button>
-          )}
-          {onAdd && (
-            <button
-              onClick={onAdd}
-              className="flex items-center gap-1.5 rounded-full bg-[#3D3B4F] px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[#2C2B3B] transition-colors cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add goal
-            </button>
-          )}
-        </div>
-      </div>
-
-      {isError ? (
-        <div className="flex flex-col items-center justify-center py-10">
-          <AlertCircle className="mb-2 h-5 w-5 text-[#e07a5f]/60" strokeWidth={1.5} />
-          <p className="text-[13px] text-[#e07a5f]">Failed to load goals</p>
-        </div>
+    <div className={cn('transition-opacity duration-200', isStale && 'opacity-50')}>
+      {isError && !goals ? (
+        <section className="t-card">
+          <PanelError onRetry={onRetry} />
+        </section>
       ) : isLoading || !goals ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2">
           {[0, 1, 2, 3].map(i => (
-            <div key={i} className="h-[124px] animate-pulse rounded-[14px] bg-muted" />
+            <div key={i} className="h-[160px] animate-pulse rounded-[18px] bg-muted" />
           ))}
         </div>
       ) : goals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-10">
-          <Target className="mb-2 h-5 w-5 text-[#B5B0AA]" strokeWidth={1.5} />
-          <p className="text-[13px] font-medium text-[#9B9590]">No goals defined</p>
-          <p className="mt-1 text-[12px] text-[#B5B0AA]">
-            Track conversions by marking a custom event or page visit as a goal.
+        <section className="t-card py-10 text-center">
+          <p className="font-semibold">No goals yet</p>
+          <p className="mx-auto mt-0.5 max-w-[46ch] text-soft">
+            Mark a page visit or a custom event as a goal to see how many visitors reach it.
           </p>
           {onAdd && (
             <button
               onClick={onAdd}
-              className="mt-3 rounded-full bg-muted px-4 py-2 text-[12px] font-semibold text-foreground hover:bg-[#E6E4DE] transition-colors cursor-pointer"
+              className="mt-4 h-[38px] rounded-[11px] bg-pri px-4 font-semibold text-onp"
             >
               Add your first goal
             </button>
           )}
-        </div>
+        </section>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2">
             {sorted.map(goal =>
               confirmId === goal.id ? (
                 <div
                   key={goal.id}
-                  className="flex min-h-[124px] flex-col justify-between rounded-[14px] bg-[#fdf1ed] p-3.5"
+                  className="flex min-h-[124px] flex-col justify-between rounded-[18px] bg-dn/10 p-5"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold text-[#3D3B4F]">{goal.name}</p>
-                    <p className="mt-1 text-[12px] leading-snug text-[#e07a5f]">
+                    <p className="truncate text-[13px] font-semibold text-ink">{goal.name}</p>
+                    <p className="mt-1 text-[12.5px] leading-snug text-dn">
                       Delete this goal? Past reports keep its history.
                     </p>
                   </div>
                   <div className="flex justify-end gap-1">
                     <button
                       onClick={() => setConfirmId(null)}
-                      className="rounded-full px-3 py-1 text-[12px] font-semibold text-[#6E6C7C] hover:bg-white transition-colors cursor-pointer"
+                      className="rounded-[10px] px-3 py-1 text-[12.5px] font-semibold text-soft hover:bg-canvas transition-colors cursor-pointer"
                     >
                       Keep
                     </button>
                     <button
                       onClick={() => deleteGoal.mutate(goal.id)}
                       disabled={deleteGoal.isPending}
-                      className="rounded-full bg-[#e07a5f] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[#c9694f] transition-colors cursor-pointer disabled:opacity-60"
+                      className="rounded-[10px] bg-dn px-3 py-1 text-[12.5px] font-semibold text-canvas hover:bg-dn transition-colors cursor-pointer disabled:opacity-60"
                     >
                       Delete
                     </button>
                   </div>
                 </div>
               ) : (
-                <div
-                  key={goal.id}
-                  className="min-w-0 rounded-[14px] bg-[#F9F8F6] p-3.5 transition-colors hover:bg-[#F2F1ED] focus-within:bg-[#F2F1ED]"
-                >
+                <div key={goal.id} className="t-card min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-[#3D3B4F]">
-                        {goal.name}
-                      </p>
-                      <p
-                        className="mt-0.5 truncate text-[11.5px] text-[#9B9590]"
-                        title={ruleLabel(goal)}
-                      >
+                      <h2 className="truncate text-[16px]">{goal.name}</h2>
+                      <p className="mt-0.5 truncate text-[13px] text-soft" title={ruleLabel(goal)}>
                         {ruleLabel(goal)}
                       </p>
                     </div>
@@ -178,24 +146,24 @@ export function GoalsPanel({
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             aria-label={`${goal.name} options`}
-                            className="-mr-1 flex h-6 w-6 items-center justify-center rounded-lg text-[#B5B0AA] transition-colors hover:bg-[#E6E4DE] hover:text-[#3D3B4F] cursor-pointer"
+                            className="-mr-1 flex h-6 w-6 items-center justify-center rounded-lg text-faint transition-colors hover:bg-well2 hover:text-ink cursor-pointer"
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent className="w-36 border-0 shadow-float-lg">
                             <DropdownMenuItem
                               onClick={() => onEdit?.(goal)}
-                              className="text-[12.5px] text-[#3D3B4F]"
+                              className="text-[12.5px] text-ink"
                             >
-                              <Pencil className="h-3.5 w-3.5 text-[#6E6C7C]" />
+                              <Pencil className="h-3.5 w-3.5 text-soft" />
                               Edit
                             </DropdownMenuItem>
                             {onDuplicate && (
                               <DropdownMenuItem
                                 onClick={() => onDuplicate(goal)}
-                                className="text-[12.5px] text-[#3D3B4F]"
+                                className="text-[12.5px] text-ink"
                               >
-                                <Copy className="h-3.5 w-3.5 text-[#6E6C7C]" />
+                                <Copy className="h-3.5 w-3.5 text-soft" />
                                 Duplicate
                               </DropdownMenuItem>
                             )}
@@ -204,7 +172,7 @@ export function GoalsPanel({
                                 setDeleteError('');
                                 setConfirmId(goal.id);
                               }}
-                              className="text-[12.5px] text-[#e07a5f]"
+                              className="text-[12.5px] text-dn"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               Delete…
@@ -215,19 +183,20 @@ export function GoalsPanel({
                     </div>
                   </div>
                   {/* Phones: rate beside its bar, so a stack of goals stays short. */}
-                  <div className="mt-2.5 flex items-center gap-3 sm:block">
-                    <p className="shrink-0 text-[20px] font-bold leading-none tracking-[-0.02em] tabular-nums text-[#3D3B4F] sm:text-[24px]">
+                  <div className="mt-3 flex items-center gap-3 sm:block">
+                    <p className="shrink-0 text-[20px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink sm:text-[30px]">
                       {goal.conversionRate}%
                     </p>
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#E6E4DE] sm:mt-2.5">
+                    <div className="h-2 flex-1 overflow-hidden rounded-lg bg-well sm:mt-3.5">
                       <div
-                        className="h-full rounded-full bg-[#3D3B4F]"
+                        className="h-full rounded-full bg-pri"
                         style={{ width: `${Math.min(goal.conversionRate, 100)}%` }}
                       />
                     </div>
                   </div>
-                  <p className="mt-2 text-[11.5px] tabular-nums text-[#9B9590]">
-                    {formatNumber(goal.uniques)} uniques · {formatNumber(goal.events)} total
+                  <p className="mt-2.5 text-[13px] tabular-nums text-soft">
+                    {formatCount(goal.uniques)} {goal.uniques === 1 ? 'person' : 'people'},{' '}
+                    {formatCount(goal.events)} in total
                   </p>
                 </div>
               )
@@ -235,14 +204,14 @@ export function GoalsPanel({
             {onAdd && (
               <button
                 onClick={onAdd}
-                className="hidden min-h-[124px] items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed sm:flex border-[#E6E4DE] text-[12.5px] font-semibold text-[#9B9590] hover:border-[#cbcad4] hover:text-[#3D3B4F] transition-colors cursor-pointer"
+                className="hidden min-h-[124px] items-center justify-center gap-1.5 rounded-[18px] border-[1.5px] border-dashed sm:flex border-line text-[12.5px] font-semibold text-faint hover:border-faint hover:text-ink transition-colors cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New goal
               </button>
             )}
           </div>
-          {deleteError && <p className="pt-3 text-[13px] text-[#e07a5f]">{deleteError}</p>}
+          {deleteError && <p className="pt-3 text-[13px] text-dn">{deleteError}</p>}
         </>
       )}
     </div>

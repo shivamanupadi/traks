@@ -38,7 +38,7 @@ export function offsetLabel(tz: string): string {
 export function TimezoneSelect({
   value,
   onChange,
-  placeholder = 'Select timezone',
+  placeholder = 'Select a time zone',
   className,
 }: {
   value: string;
@@ -112,38 +112,35 @@ export function TimezoneSelect({
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
-        className="flex h-11 w-full items-center justify-between gap-2 rounded-2xl border-none bg-white px-4 text-[14px] text-[#3D3B4F] shadow-[inset_0_0_0_1px_var(--input)] transition-shadow hover:shadow-[inset_0_0_0_1px_#C7C6D2] focus:shadow-[inset_0_0_0_1.5px_var(--ring)] focus:outline-none cursor-pointer"
+        className="flex h-11 w-full items-center justify-between gap-2 rounded-[11px] border-none bg-canvas px-[13px] text-[15px] text-ink shadow-[inset_0_0_0_1px_var(--well2)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--faint)] focus:shadow-[inset_0_0_0_2px_var(--ink)] focus:outline-none cursor-pointer"
         aria-haspopup="listbox"
         aria-expanded={open}
       >
         <span className="flex items-center gap-2 truncate">
-          <Globe className="h-4 w-4 shrink-0 text-[#9B9590]" strokeWidth={1.7} />
+          <Globe className="h-4 w-4 shrink-0 text-faint" strokeWidth={1.7} />
           {value ? (
             <span className="truncate">
               {value.replaceAll('_', ' ')}
-              <span className="ml-2 text-[12px] text-[#B5B0AA]">
+              <span className="ml-2 text-[12.5px] text-faint">
                 {open ? '' : offsetLabel(value)}
               </span>
             </span>
           ) : (
-            <span className="text-[#B5B0AA]">{placeholder}</span>
+            <span className="text-faint">{placeholder}</span>
           )}
         </span>
         <ChevronDown
-          className={cn(
-            'h-4 w-4 shrink-0 text-[#9B9590] transition-transform',
-            open && 'rotate-180'
-          )}
+          className={cn('h-4 w-4 shrink-0 text-faint transition-transform', open && 'rotate-180')}
         />
       </button>
 
       {open && (
         <div
           ref={panelRef}
-          className="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl border-none bg-white shadow-float-lg"
+          className="absolute z-50 mt-2 w-full overflow-hidden rounded-[15px] bg-pop shadow-pop"
         >
-          <div className="flex items-center gap-2 border-b border-[#e6e5ea]/60 px-3.5 py-2.5">
-            <Search className="h-3.5 w-3.5 shrink-0 text-[#B5B0AA]" />
+          <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
+            <Search className="h-3.5 w-3.5 shrink-0 text-faint" />
             <input
               ref={searchRef}
               value={query}
@@ -151,13 +148,13 @@ export function TimezoneSelect({
               onKeyDown={e => {
                 if (e.key === 'Enter' && filtered.length > 0) select(filtered[0].tz);
               }}
-              placeholder="Search timezones…"
-              className="w-full bg-transparent text-[13px] text-[#3D3B4F] placeholder:text-[#B5B0AA] focus:outline-none"
+              placeholder="Search time zones"
+              className="w-full bg-transparent text-[14px] text-ink placeholder:text-faint focus:outline-none"
             />
           </div>
           <ul ref={listRef} role="listbox" className="max-h-64 overflow-y-auto py-1">
             {filtered.length === 0 ? (
-              <li className="px-3.5 py-3 text-[13px] text-[#B5B0AA]">No timezones match</li>
+              <li className="px-3.5 py-3 text-[13px] text-faint">No time zone matches</li>
             ) : (
               filtered.map(z => (
                 <li key={z.tz} role="option" aria-selected={z.tz === value}>
@@ -165,10 +162,10 @@ export function TimezoneSelect({
                     type="button"
                     onClick={() => select(z.tz)}
                     className={cn(
-                      'flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-[13px] transition-colors cursor-pointer',
+                      'flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-[14px] transition-colors cursor-pointer',
                       z.tz === value
-                        ? 'bg-muted text-[#3D3B4F] font-medium'
-                        : 'text-[#3D3B4F] hover:bg-muted/70'
+                        ? 'bg-muted text-ink font-medium'
+                        : 'text-ink hover:bg-muted/70'
                     )}
                   >
                     <span className="flex items-center gap-2 truncate">
@@ -177,7 +174,7 @@ export function TimezoneSelect({
                         {z.tz.replaceAll('_', ' ')}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[12px] tabular-nums text-[#B5B0AA]">
+                    <span className="shrink-0 text-[12.5px] tabular-nums text-faint">
                       {z.offset}
                     </span>
                   </button>

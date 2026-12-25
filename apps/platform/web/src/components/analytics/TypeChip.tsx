@@ -12,8 +12,8 @@ export function TypeChip({
   return (
     <span
       className={cn(
-        'inline-flex h-[18px] items-center rounded-full px-[7px] text-[10.5px] font-medium',
-        type === 'event' ? 'bg-[#eceff9] text-[#4c5b8f]' : 'bg-[#f0f0e0] text-[#6c6f3f]',
+        'inline-flex h-[18px] items-center rounded-[10px] px-[7px] text-[12.5px] font-medium',
+        type === 'event' ? 'bg-well text-soft' : 'bg-well text-soft',
         className
       )}
     >

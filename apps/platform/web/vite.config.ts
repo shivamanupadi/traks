@@ -4,18 +4,15 @@ import { TanStackRouterVite } from '@tanstack/router-vite-plugin';
 import path from 'path';
 
 export default defineConfig({
-  plugins: [react(), TanStackRouterVite()],
+  // Each route's component is its own chunk, so a screen downloads only itself.
+  plugins: [TanStackRouterVite({ autoCodeSplitting: true }), react()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
   },
-  // No manualChunks: the object form pulled React INTO the forced recharts
-  // chunk (the 'vendor' chunk built out to 0 bytes), so the entry statically
-  // imported - and index.html preloaded - 396 KB of charting library on every
-  // page including /login. Rollup's default splitting keeps recharts inside
-  // the lazy dashboard route chunk, which is the only place it's imported.
-  build: {},
+  // No manualChunks: the object form once pulled React into a forced chunk that
+  // every page then preloaded. Rollup's own splitting follows the lazy routes.
   server: {
     port: 5012,
     // Mirror prod topology (traks.dev/api/* -> API worker): same-origin /api.

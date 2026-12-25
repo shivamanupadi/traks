@@ -1,16 +1,24 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AlertCircle } from 'lucide-react';
 
 /**
  * Last line of defence for render-time throws. Without this a single malformed
  * payload or component bug white-screens the whole dashboard, which reads to a
  * customer as "the product is down" rather than "one screen failed".
  */
-export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+export class ErrorBoundary extends Component<
+  { children: ReactNode; /** A change clears a caught error (e.g. the path). */ resetKey?: string },
+  { error: Error | null }
+> {
   state: { error: Error | null } = { error: null };
 
   static getDerivedStateFromError(error: Error): { error: Error } {
     return { error };
+  }
+
+  componentDidUpdate(previous: { resetKey?: string }): void {
+    if (this.state.error && previous.resetKey !== this.props.resetKey) {
+      this.setState({ error: null });
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
@@ -23,30 +31,25 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     if (!error) return this.props.children;
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F9F8F6] px-6">
-        <div className="w-full max-w-md rounded-[20px] bg-white p-8 text-center shadow-float">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
-            <AlertCircle className="h-7 w-7 text-[#e07a5f]" strokeWidth={1.6} />
-          </div>
-          <h1 className="text-[17px] font-semibold text-[#3D3B4F]">Something went wrong</h1>
-          <p className="mx-auto mt-2 max-w-sm text-[13.5px] leading-relaxed text-[#9B9590]">
-            This screen hit an unexpected error. Your analytics data is unaffected. Reloading
-            usually clears it.
-          </p>
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <button
-              onClick={() => window.location.reload()}
-              className="h-10 rounded-full bg-[#3D3B4F] px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#2C2B3B]"
-            >
-              Reload
-            </button>
-            <a
-              href="/portal/sites"
-              className="h-10 rounded-full px-5 text-[13.5px] font-semibold leading-10 text-[#6E6C7C] transition-colors hover:bg-muted"
-            >
-              Back to sites
-            </a>
-          </div>
+      <div className="mx-auto max-w-md px-6 py-28 text-center">
+        <h1 className="text-[24px]">Something went wrong</h1>
+        <p className="mt-2 text-soft">
+          This screen hit an unexpected error. Your analytics data is unaffected. Reloading usually
+          clears it.
+        </p>
+        <div className="mt-6 flex items-center justify-center gap-2">
+          <button
+            onClick={() => window.location.reload()}
+            className="h-[38px] rounded-[11px] bg-pri px-4 font-semibold text-onp"
+          >
+            Reload
+          </button>
+          <a
+            href="/portal/sites"
+            className="grid h-[38px] place-items-center rounded-[11px] px-4 font-semibold hover:bg-well"
+          >
+            Back to sites
+          </a>
         </div>
       </div>
     );

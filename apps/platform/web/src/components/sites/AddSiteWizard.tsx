@@ -1,9 +1,9 @@
 import { useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Globe, ArrowRight, Check, CheckCircle2, Copy, Zap } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { SiteFavicon } from './SiteFavicon';
 import { Button } from '@/components/ui/button';
+import { CodeBlock } from '@/components/shell/Page';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
@@ -139,12 +139,12 @@ export function AddSiteWizard({
     <div className="flex items-center gap-1.5 mb-4">
       <div
         className={`h-1.5 rounded-full transition-all duration-300 ${
-          step === 'details' ? 'w-8 bg-foreground' : 'w-8 bg-border'
+          step === 'details' ? 'w-8 bg-pri' : 'w-8 bg-well2'
         }`}
       />
       <div
         className={`h-1.5 rounded-full transition-all duration-300 ${
-          step === 'snippet' ? 'w-8 bg-foreground' : 'w-8 bg-border'
+          step === 'snippet' ? 'w-8 bg-pri' : 'w-8 bg-well2'
         }`}
       />
     </div>
@@ -155,187 +155,97 @@ export function AddSiteWizard({
       <DialogContent onClose={handleClose} className="max-w-md">
         <DialogHeader>
           {stepIndicator}
-          <AnimatePresence mode="wait">
-            {step === 'details' ? (
-              <motion.div
-                key="details-header"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.15 }}
-              >
-                <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center mb-3">
-                  <Globe className="w-5 h-5 text-foreground" strokeWidth={1.7} />
-                </div>
-                <DialogTitle>Add a new site</DialogTitle>
-                <DialogDescription>
-                  Enter your website details to get started with analytics.
-                </DialogDescription>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="snippet-header"
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                transition={{ duration: 0.15 }}
-              >
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-mint/15">
-                  <SiteFavicon favicon={favicon} size={22} fallbackClassName="text-[#0E9F6E]" />
-                </div>
-                <DialogTitle className="flex items-center gap-2">
-                  {createdSite?.name} is ready
-                  <CheckCircle2 className="h-[18px] w-[18px] text-[#0E9F6E]" strokeWidth={2} />
-                </DialogTitle>
-                <DialogDescription>
-                  Your site was created. Analytics for{' '}
-                  <span className="font-semibold text-[#3D3B4F]">{createdSite?.domain}</span> starts
-                  as soon as the snippet below is installed.
-                </DialogDescription>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {step === 'details' ? (
+            <div key="details-header" className="animate-in fade-in-0 duration-150">
+              <DialogTitle>Add a site</DialogTitle>
+              <DialogDescription>Next you get the code to paste into it.</DialogDescription>
+            </div>
+          ) : (
+            <div key="snippet-header" className="animate-in fade-in-0 duration-150">
+              <DialogTitle className="flex items-center gap-2.5">
+                <SiteFavicon favicon={favicon} size={22} fallbackClassName="text-soft" />
+                {createdSite?.name} is ready
+              </DialogTitle>
+              <DialogDescription>
+                Analytics for <span className="font-semibold text-ink">{createdSite?.domain}</span>{' '}
+                starts with the first visit after you add this code.
+              </DialogDescription>
+            </div>
+          )}
         </DialogHeader>
 
         <DialogBody>
-          <AnimatePresence mode="wait">
-            {step === 'details' ? (
-              <motion.div
-                key="details-body"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-5"
-              >
-                <div>
-                  <label className="mb-2 block text-[13px] font-medium text-[#3D3B4F]">
-                    Site Name
-                  </label>
-                  <Input
-                    placeholder="My SaaS"
-                    value={name}
-                    maxLength={100}
-                    aria-invalid={touched.name && !!nameError}
-                    onChange={e => setName(e.target.value)}
-                    onBlur={() => setTouched(t => ({ ...t, name: true }))}
-                    className="h-11 px-4 text-[14px]"
-                    autoFocus
-                  />
-                  <FieldError message={touched.name ? nameError : null} />
-                </div>
-                <div>
-                  <label className="mb-2 block text-[13px] font-medium text-[#3D3B4F]">
-                    Domain
-                  </label>
-                  <Input
-                    placeholder="example.com"
-                    value={domain}
-                    maxLength={253}
-                    aria-invalid={touched.domain && !!domainErr}
-                    onChange={e => setDomain(e.target.value)}
-                    onBlur={() => setTouched(t => ({ ...t, domain: true }))}
-                    className="h-11 px-4 text-[14px]"
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') submit();
-                    }}
-                  />
-                  {touched.domain && domainErr ? (
-                    <FieldError message={domainErr} />
-                  ) : (
-                    <p className="mt-2 text-[12px] text-[#B5B0AA]">
-                      {domain.trim() && normalizeDomain(domain) !== domain.trim()
-                        ? `Will be saved as ${normalizeDomain(domain)}`
-                        : 'Just the domain (a pasted URL works too)'}
-                    </p>
-                  )}
-                </div>
-                {createSite.isError && (
-                  <p className="text-[13px] text-[#e5484d]">{createSite.error.message}</p>
-                )}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="snippet-body"
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-4"
-              >
-                <p className="text-[12.5px] text-[#6E6C7C]">
-                  Add this snippet to the{' '}
-                  <code className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-medium">
-                    &lt;head&gt;
-                  </code>{' '}
-                  of <span className="font-semibold text-[#3D3B4F]">{createdSite?.domain}</span>:
-                </p>
-                {/* Snippet card */}
-                <div className="relative rounded-xl border border-[#e6e5ea] bg-[#F9F8F6] overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#e6e5ea]/60">
-                    <span className="text-[11px] font-medium text-[#B5B0AA] uppercase tracking-wider">
-                      HTML Snippet
-                    </span>
-                    <button
-                      onClick={handleCopy}
-                      className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium text-[#9B9590] hover:text-foreground transition-colors"
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="w-3 h-3 text-[#6E6C7C]" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <pre className="text-[12px] leading-relaxed text-[#3D3B4F] font-mono whitespace-pre-wrap break-all select-all px-4 py-3.5">
-                    {snippet}
-                  </pre>
-                </div>
-
-                {/* Info note */}
-                <div className="flex gap-3 rounded-xl bg-[#F2F1ED] border border-[#E6E4DE] px-4 py-3.5">
-                  <Zap className="w-4 h-4 text-[#6E6C7C] shrink-0 mt-0.5" strokeWidth={1.7} />
-                  <p className="text-[12px] text-[#6E6C7C] leading-relaxed">
-                    1.5 KB gzipped, loads deferred - zero impact on page speed. Data appears within
-                    seconds of the first visit.
+          {step === 'details' ? (
+            <div key="details-body" className="space-y-5 animate-in fade-in-0 duration-150">
+              <div>
+                <label className="mb-2 block text-[14px] font-semibold">Site name</label>
+                <Input
+                  placeholder="My SaaS"
+                  value={name}
+                  maxLength={100}
+                  aria-invalid={touched.name && !!nameError}
+                  onChange={e => setName(e.target.value)}
+                  onBlur={() => setTouched(t => ({ ...t, name: true }))}
+                  autoFocus
+                />
+                <FieldError message={touched.name ? nameError : null} />
+              </div>
+              <div>
+                <label className="mb-2 block text-[14px] font-semibold">Domain</label>
+                <Input
+                  placeholder="example.com"
+                  value={domain}
+                  maxLength={253}
+                  aria-invalid={touched.domain && !!domainErr}
+                  onChange={e => setDomain(e.target.value)}
+                  onBlur={() => setTouched(t => ({ ...t, domain: true }))}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') submit();
+                  }}
+                />
+                {touched.domain && domainErr ? (
+                  <FieldError message={domainErr} />
+                ) : (
+                  <p className="mt-2 text-[13px] text-soft">
+                    {domain.trim() && normalizeDomain(domain) !== domain.trim()
+                      ? `Will be saved as ${normalizeDomain(domain)}`
+                      : 'Just the domain (a pasted URL works too)'}
                   </p>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                )}
+              </div>
+              {createSite.isError && (
+                <p className="text-[13px] text-dn">{createSite.error.message}</p>
+              )}
+            </div>
+          ) : (
+            <div key="snippet-body" className="space-y-4 animate-in fade-in-0 duration-150">
+              <p className="text-soft">
+                Paste this into the{' '}
+                <code className="font-mono text-[13px] text-ink">&lt;head&gt;</code> of every page.
+                It is 1.5 KB and never slows a page down.
+              </p>
+              <CodeBlock label="HTML" code={snippet} />
+            </div>
+          )}
         </DialogBody>
 
-        <DialogFooter className="border-t border-[#e6e5ea]/50 mx-6 px-0 pb-5 pt-4">
+        <DialogFooter>
           {step === 'details' ? (
             <>
-              <Button variant="ghost" onClick={handleClose} className="rounded-xl text-[13px]">
+              <Button variant="ghost" onClick={handleClose}>
                 Cancel
               </Button>
-              <Button
-                onClick={submit}
-                isLoading={createSite.isPending}
-                className="text-[13px] px-5"
-              >
+              <Button onClick={submit} isLoading={createSite.isPending}>
                 Continue
-                <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </>
           ) : (
             <>
-              <Button variant="ghost" onClick={handleCopy} className="rounded-xl text-[13px]">
-                <Copy className="w-3.5 h-3.5" />
-                {copied ? 'Copied!' : 'Copy snippet'}
+              <Button variant="ghost" onClick={handleCopy}>
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copied ? 'Copied' : 'Copy code'}
               </Button>
-              <Button onClick={handleClose} className="text-[13px] px-5">
-                <Check className="w-3.5 h-3.5" />
-                Done
-              </Button>
+              <Button onClick={handleClose}>Done</Button>
             </>
           )}
         </DialogFooter>

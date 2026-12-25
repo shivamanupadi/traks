@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 interface DropdownMenuContextType {
@@ -91,31 +90,50 @@ const DropdownMenuContent = React.forwardRef<
     };
   }, [open, setOpen]);
 
-  const alignClass =
-    align === 'end' ? 'right-0' : align === 'start' ? 'left-0' : 'left-1/2 -translate-x-1/2';
+  // Keep the menu on screen: flip above the trigger when there is no room
+  // below it, and nudge it sideways if it would cross the window's edge.
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!open || !el) return;
+    const box = el.getBoundingClientRect();
+    const trigger = el.parentElement!.getBoundingClientRect();
+    const gap = 8;
+    if (box.bottom > window.innerHeight - gap && trigger.top - box.height > gap) {
+      el.style.top = 'auto';
+      el.style.bottom = '100%';
+      el.style.marginTop = '0';
+      el.style.marginBottom = `${sideOffset}px`;
+    }
+    const shift =
+      box.left < gap
+        ? gap - box.left
+        : box.right > window.innerWidth - gap
+          ? window.innerWidth - gap - box.right
+          : 0;
+    if (shift) el.style.translate = `${shift}px 0`;
+  }, [open, sideOffset]);
+
+  if (!open) return null;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          ref={contentRef}
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{ duration: 0.08 }}
-          className={cn(
-            `absolute ${alignClass} z-50 min-w-[8rem] overflow-hidden rounded-xl border bg-white p-1 text-foreground shadow-lg`,
-            className
-          )}
-          style={{ marginTop: sideOffset }}
-        >
-          {children}
-        </motion.div>
+    <div
+      ref={contentRef}
+      className={cn(
+        'min-w-[8rem] text-ink',
+        className,
+        'absolute z-50 max-h-[min(520px,80vh)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[15px] border-none bg-pop p-1.5 shadow-pop animate-in fade-in-0 slide-in-from-top-1 duration-100',
+        align === 'end' ? 'right-0' : align === 'start' ? 'left-0' : 'left-1/2 -translate-x-1/2'
       )}
-    </AnimatePresence>
+      style={{ marginTop: sideOffset }}
+    >
+      {children}
+    </div>
   );
 });
 DropdownMenuContent.displayName = 'DropdownMenuContent';
+
+const ITEM =
+  'flex min-h-[38px] w-full cursor-pointer select-none items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-left text-[14px] transition-colors hover:bg-well focus-visible:bg-well';
 
 const DropdownMenuItem = React.forwardRef<
   HTMLDivElement,
@@ -136,7 +154,7 @@ const DropdownMenuItem = React.forwardRef<
       }>,
       {
         className: cn(
-          'flex cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted focus:bg-muted',
+          ITEM,
           inset && 'pl-8',
           className,
           (children as React.ReactElement<{ className?: string }>).props.className
@@ -154,11 +172,15 @@ const DropdownMenuItem = React.forwardRef<
   return (
     <div
       ref={ref}
-      className={cn(
-        'flex cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted focus:bg-muted',
-        inset && 'pl-8',
-        className
-      )}
+      role="menuitem"
+      tabIndex={0}
+      onKeyDown={e => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          e.currentTarget.click();
+        }
+      }}
+      className={cn(ITEM, inset && 'pl-8', className)}
       onClick={handleClick}
       {...props}
     >
@@ -174,7 +196,11 @@ const DropdownMenuLabel = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn('px-2 py-1.5 text-sm font-semibold', inset && 'pl-8', className)}
+    className={cn(
+      'px-2.5 pb-1 pt-2 text-[12.5px] font-semibold text-faint',
+      inset && 'pl-8',
+      className
+    )}
     {...props}
   />
 ));
@@ -184,7 +210,7 @@ const DropdownMenuSeparator = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn('-mx-1 my-1 h-px bg-border', className)} {...props} />
+  <div ref={ref} className={cn('mx-1 my-1.5 h-px bg-line', className)} {...props} />
 ));
 DropdownMenuSeparator.displayName = 'DropdownMenuSeparator';
 

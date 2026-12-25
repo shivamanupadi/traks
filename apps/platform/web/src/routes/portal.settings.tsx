@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Globe, LogOut, Pencil, Trash2 } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { requiredTextError } from '@traks/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageHead, SettingRow } from '@/components/shell/Page';
 import {
   Dialog,
   DialogContent,
@@ -23,19 +24,6 @@ export const Route = createFileRoute('/portal/settings')({
   component: SettingsPage,
 });
 
-const CARD = 'rounded-[20px] bg-white p-5 shadow-float sm:p-6';
-
-/** Section icon tiles: brand ink + mint for settings, coral for delete / leave. */
-const TONE = {
-  // Brand: the logo's ink on a light wash of its mint.
-  brand: 'bg-[#28E99F]/20 text-[#3D3B4F]',
-  coral: 'bg-[#fbe9e3] text-[#c9694f]',
-} as const;
-
-/** Ink primary that reads as "nothing to do" when disabled, not faded mint. */
-const PRIMARY =
-  'shrink-0 bg-[#3D3B4F] px-5 text-[13px] font-semibold text-white shadow-none hover:bg-[#2C2B3B] disabled:bg-[#F2F1ED] disabled:text-[#B5B0AA] disabled:opacity-100';
-
 interface SiteRow {
   id: string;
   name: string;
@@ -45,9 +33,9 @@ interface SiteRow {
 }
 
 /**
- * Settings for the CURRENT workspace (header switcher): the page title with
- * the workspace's role and counts, then one card per setting. No side navigation - three sections never
- * needed one. Other workspaces are managed by switching to them.
+ * Settings for the CURRENT workspace (sidebar switcher): the page title with
+ * the workspace's role and counts, then one row per setting. Other workspaces
+ * are managed by switching to them.
  */
 function SettingsPage(): ReactElement {
   const { current, workspaces } = useWorkspace();
@@ -63,55 +51,16 @@ function SettingsPage(): ReactElement {
   const sites = ((sitesQ.data as any)?.data ?? []) as SiteRow[];
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div>
       <PageHeader />
       {current && (
-        <div className="max-w-3xl space-y-4">
+        <div>
           {isOwner && <WorkspaceSection />}
           <TimezoneSection sites={sites} sitesLoaded={sitesQ.isSuccess} />
           <DangerSection isLastWorkspace={workspaces.length <= 1} />
         </div>
       )}
-    </main>
-  );
-}
-
-/** Section card: tinted icon tile, heading and one-line explanation, then the control. */
-function SectionCard({
-  id,
-  icon,
-  tone,
-  title,
-  sub,
-  aside,
-  children,
-}: {
-  id: string;
-  icon: ReactNode;
-  tone: keyof typeof TONE;
-  title: string;
-  sub: ReactNode;
-  aside?: ReactNode;
-  children?: ReactNode;
-}): ReactElement {
-  return (
-    <section id={`settings-${id}`} className={`${CARD} scroll-mt-20`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] ${TONE[tone]}`}
-          >
-            {icon}
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[14.5px] font-semibold text-[#3D3B4F]">{title}</h2>
-            <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#9B9590]">{sub}</p>
-          </div>
-        </div>
-        {aside}
-      </div>
-      {children && <div className="mt-4 flex min-w-0 flex-col gap-2.5 sm:pl-12">{children}</div>}
-    </section>
+    </div>
   );
 }
 
@@ -129,36 +78,26 @@ function PageHeader(): ReactElement {
   const memberCount = ((membersQ.data as any)?.data as unknown[] | undefined)?.length;
 
   return (
-    <div className="mb-6">
-      <h1 className="text-[26px] font-bold text-[#3D3B4F] tracking-[-0.02em]">Settings</h1>
-      {current ? (
-        <>
-          <p className="mt-1 text-[14px] text-[#9B9590]">
-            For the <span className="font-semibold text-[#3D3B4F]">{current.name}</span> workspace
-            {' · '}
-            {current.siteCount} {current.siteCount === 1 ? 'site' : 'sites'}
-            {memberCount !== undefined &&
-              ` · ${memberCount} ${memberCount === 1 ? 'member' : 'members'}`}
-          </p>
-          {/* Said in words, not just a pill: what the role lets you do here. */}
-          <p className="mt-2 text-[13.5px] text-[#6E6C7C]">
-            {current.role === 'owner' ? (
-              <>
-                You are an <span className="font-semibold text-[#3D3B4F]">owner</span> of this
-                workspace, so you can rename it, set its timezone and delete it.
-              </>
-            ) : (
-              <>
-                You are a <span className="font-semibold text-[#3D3B4F]">member</span> of this
-                workspace. You can view its dashboards; only an owner can change these settings.
-              </>
-            )}
-          </p>
-        </>
-      ) : (
-        <p className="mt-1 text-[14px] text-[#9B9590]">Workspace preferences.</p>
-      )}
-    </div>
+    <PageHead
+      eyebrow={
+        current
+          ? [
+              `${current.siteCount} ${current.siteCount === 1 ? 'site' : 'sites'}`,
+              memberCount !== undefined &&
+                `${memberCount} ${memberCount === 1 ? 'member' : 'members'}`,
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : ' '
+      }
+      title={current ? `${current.name} settings` : undefined}
+      sub={
+        current &&
+        (isOwner
+          ? 'You are an owner, so you can rename it, set its time zone and delete it.'
+          : 'You are a member. You can view its dashboards; only an owner can change these settings.')
+      }
+    />
   );
 }
 
@@ -194,13 +133,7 @@ function WorkspaceSection(): ReactElement | null {
   const nameChanged = !wsNameError && dirty;
 
   return (
-    <SectionCard
-      id="workspace"
-      icon={<Pencil className="h-4 w-4" />}
-      tone="brand"
-      title="Workspace name"
-      sub="Shown in the header switcher and on invitations."
-    >
+    <SettingRow title="Name" hint="Shown in the sidebar and on invitations.">
       <form
         className="flex flex-col gap-2 sm:flex-row sm:items-start"
         onSubmit={e => {
@@ -215,7 +148,6 @@ function WorkspaceSection(): ReactElement | null {
             aria-label="Workspace name"
             aria-invalid={!!wsNameError}
             onChange={e => setName(e.target.value)}
-            className="h-10 px-4 text-[14px]"
           />
           <FieldError message={wsNameError} />
         </div>
@@ -224,11 +156,12 @@ function WorkspaceSection(): ReactElement | null {
             type="submit"
             disabled={!nameChanged || rename.isPending}
             isLoading={rename.isPending}
-            className={PRIMARY}
+            size="lg"
+            className="px-4"
           >
             {saved ? (
               <>
-                <Check className="h-3.5 w-3.5" />
+                <Check className="h-4 w-4" />
                 Saved
               </>
             ) : (
@@ -239,16 +172,17 @@ function WorkspaceSection(): ReactElement | null {
             <Button
               type="button"
               variant="ghost"
+              size="lg"
+              className="px-4"
               onClick={() => setName(current.name)}
-              className="text-[13px] text-[#6E6C7C]"
             >
               Cancel
             </Button>
           )}
         </div>
       </form>
-      {error && <p className="text-[12px] text-[#e07a5f]">{error}</p>}
-    </SectionCard>
+      {error && <p className="mt-2.5 text-dn">{error}</p>}
+    </SettingRow>
   );
 }
 
@@ -334,34 +268,33 @@ function TimezoneSection({
 
   if (!current) return null;
 
-  const clockChip = clock && (
-    <div className="flex items-center gap-2 rounded-full bg-[#F2F1ED] px-3 py-1.5">
-      <Clock className="h-3.5 w-3.5 text-[#9B9590]" />
-      <span className="text-[13px] font-semibold tabular-nums text-[#3D3B4F]">{clock.time}</span>
-      <span className="text-[11.5px] text-[#9B9590]">{clock.day}</span>
-    </div>
+  const clockLine = clock && (
+    <p className="mt-2.5 text-soft">
+      It is <b className="font-semibold tabular-nums text-ink">{clock.time}</b> there now,{' '}
+      {clock.day}.
+    </p>
   );
 
   const siteList = sites.length > 0 && (
-    <ul className="grid gap-1">
+    <ul className="mt-4">
       {sites.map(s => {
         const zone = zoneOf(s);
         const willChange = isOwner && timezone !== '' && zone !== timezone;
         return (
           <li
             key={s.id}
-            className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] bg-[#F9F8F6] px-3 py-2"
+            className="flex min-h-[44px] min-w-0 items-center justify-between gap-3 border-t border-line"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <SiteFavicon favicon={s.favicon} size={16} fallbackClassName="text-[#9B9590]" />
-              <span className="truncate text-[12.5px] text-[#3D3B4F]">{s.domain || s.name}</span>
+              <SiteFavicon favicon={s.favicon} size={16} fallbackClassName="text-faint" />
+              <span className="truncate">{s.domain || s.name}</span>
             </span>
             <span
               title={zone}
-              className={`min-w-0 truncate text-[12px] ${willChange ? 'font-medium text-[#c9694f]' : 'text-[#9B9590]'}`}
+              className={`min-w-0 truncate ${willChange ? 'font-semibold text-pt' : 'text-soft'}`}
             >
-              {zone}
-              {willChange && ' · will change'}
+              {zone.replaceAll('_', ' ')}
+              {willChange && ', will change'}
             </span>
           </li>
         );
@@ -371,45 +304,39 @@ function TimezoneSection({
 
   if (!isOwner) {
     return (
-      <SectionCard
-        id="timezone"
-        icon={<Globe className="h-4 w-4" />}
-        tone="brand"
-        title="Reporting timezone"
-        sub={
-          uniformZone
-            ? `${uniformZone} (${offsetLabel(uniformZone)}), set by the workspace owner.`
-            : sites.length > 0
-              ? 'Sites use different zones, set by the workspace owner.'
-              : 'Set by the workspace owner.'
-        }
-        aside={clockChip}
-      >
+      <SettingRow title="Time zone" hint="Set by the workspace owner.">
+        <p>
+          {uniformZone ? (
+            <>
+              <b className="font-semibold">{uniformZone.replaceAll('_', ' ')}</b>{' '}
+              <span className="text-soft">{offsetLabel(uniformZone)}</span>
+            </>
+          ) : sites.length > 0 ? (
+            'Sites use different zones.'
+          ) : (
+            <span className="text-soft">No sites yet.</span>
+          )}
+        </p>
+        {clockLine}
         {uniformZone === null && siteList}
-      </SectionCard>
+      </SettingRow>
     );
   }
 
   return (
-    <SectionCard
-      id="timezone"
-      icon={<Globe className="h-4 w-4" />}
-      tone="brand"
-      title="Reporting timezone"
-      sub="Where every site's days and hours start and end on the dashboard."
-      aside={clockChip}
-    >
+    <SettingRow title="Time zone" hint="Where every site’s days start and end.">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <TimezoneSelect value={timezone} onChange={setTimezone} className="sm:w-[360px]" />
         <Button
           onClick={() => applyTimezone.mutate()}
           disabled={!timezoneChanged || applyTimezone.isPending || sites.length === 0}
           isLoading={applyTimezone.isPending}
-          className={PRIMARY}
+          size="lg"
+          className="px-4"
         >
           {applied ? (
             <>
-              <Check className="h-3.5 w-3.5" />
+              <Check className="h-4 w-4" />
               Applied
             </>
           ) : sites.length > 1 ? (
@@ -419,26 +346,27 @@ function TimezoneSection({
           )}
         </Button>
       </div>
+      {clockLine}
       {sitesLoaded && sites.length === 0 && (
-        <p className="text-[12px] text-[#9B9590]">Add a site first - the zone applies per site.</p>
+        <p className="mt-2.5 text-soft">Add a site first; the zone applies per site.</p>
       )}
       {siteList}
       {uniformZone === null && sites.length > 0 && (
-        <p className="text-[12px] text-[#c9694f]">
+        <p className="mt-2.5 text-dn">
           Your sites use different timezones ({distinctZones.join(', ')}). Applying puts them all on
           one.
         </p>
       )}
       {applyError && (
-        <p className="text-[12px] text-[#e07a5f]">
+        <p className="mt-2.5 text-dn">
           {applyError}. Nothing was changed. Check your connection and try again.
         </p>
       )}
-      <p className="max-w-[520px] text-[11.5px] leading-relaxed text-[#9B9590]">
+      <p className="mt-3 max-w-[62ch] text-soft">
         Takes effect on new data within a minute. Already-collected events keep their original
         bucketing, so past days may look shifted until new data accumulates.
       </p>
-    </SectionCard>
+    </SettingRow>
   );
 }
 
@@ -493,59 +421,36 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
 
   return (
     <>
-      <SectionCard
-        id="danger"
-        icon={isOwner ? <Trash2 className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
-        tone="coral"
+      <SettingRow
         title={isOwner ? 'Delete workspace' : 'Leave workspace'}
-        sub={
+        hint={
           isOwner
             ? current.siteCount > 0
-              ? `${current.siteCount} ${
-                  current.siteCount === 1 ? 'site still lives' : 'sites still live'
-                } here - the workspace must be empty to delete.`
+              ? `Delete its ${
+                  current.siteCount === 1 ? 'site' : `${current.siteCount} sites`
+                } first; it must be empty.`
               : isLastWorkspace
-                ? 'This is your only workspace; create another from the header switcher first.'
-                : 'The workspace is empty. Members lose access and pending invites stop working.'
+                ? 'This is your only workspace. Create another first.'
+                : 'It is empty. Members lose access and pending invites stop working.'
             : workspaces.length <= 1
-              ? 'This is your only workspace here - leaving also removes your account on this instance.'
-              : 'You give up access to its sites and dashboards. Your other workspaces are unaffected.'
-        }
-        aside={
-          isOwner ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setConfirmOpen(true)}
-              disabled={remove.isPending}
-              className="shrink-0 text-[12px] text-[#e07a5f] shadow-[inset_0_0_0_1px_#f1c9bd] hover:text-[#c9694f] hover:shadow-[inset_0_0_0_1px_#e8a996]"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete workspace
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setLeaveOpen(true)}
-              disabled={leave.isPending}
-              className="shrink-0 text-[12px] text-[#e07a5f] shadow-[inset_0_0_0_1px_#f1c9bd] hover:text-[#c9694f] hover:shadow-[inset_0_0_0_1px_#e8a996]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Leave workspace
-            </Button>
-          )
+              ? 'This is your only workspace here, so leaving also removes your account on this instance.'
+              : 'You give up access to its sites. Your other workspaces are unaffected.'
         }
       >
-        {error && <p className="text-[12px] text-[#e07a5f]">{error}</p>}
-      </SectionCard>
+        <Button
+          variant="outline"
+          className="text-dn"
+          onClick={() => (isOwner ? setConfirmOpen(true) : setLeaveOpen(true))}
+          disabled={isOwner ? remove.isPending : leave.isPending}
+        >
+          {isOwner ? 'Delete workspace' : 'Leave workspace'}
+        </Button>
+        {error && <p className="mt-2.5 text-dn">{error}</p>}
+      </SettingRow>
 
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
         <DialogContent onClose={() => setLeaveOpen(false)} className="max-w-md">
           <DialogHeader>
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e07a5f]/10">
-              <LogOut className="h-5 w-5 text-[#e07a5f]" strokeWidth={1.7} />
-            </div>
             <DialogTitle>Leave {current.name}?</DialogTitle>
             <DialogDescription>
               {workspaces.length <= 1
@@ -553,20 +458,15 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
                 : 'You immediately lose access to its sites and dashboards. Your other workspaces are unaffected, and you can only return if an owner invites you again.'}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mx-6 border-t border-[#e6e5ea]/50 px-0 pb-5 pt-4">
-            <Button
-              variant="ghost"
-              onClick={() => setLeaveOpen(false)}
-              className="text-[13px] cursor-pointer"
-            >
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setLeaveOpen(false)}>
               Cancel
             </Button>
             <Button
               onClick={() => leave.mutate()}
               isLoading={leave.isPending}
-              className="bg-coral hover:bg-[#d06a4f] text-white shadow-none text-[13px] px-5 cursor-pointer"
+              variant="destructive"
             >
-              <LogOut className="h-3.5 w-3.5" />
               Leave workspace
             </Button>
           </DialogFooter>
@@ -576,9 +476,6 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent onClose={() => setConfirmOpen(false)} className="max-w-md">
           <DialogHeader>
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e07a5f]/10">
-              <Trash2 className="h-5 w-5 text-[#e07a5f]" strokeWidth={1.7} />
-            </div>
             <DialogTitle>
               {deleteBlocked ? `${current.name} can’t be deleted yet` : `Delete ${current.name}?`}
             </DialogTitle>
@@ -588,30 +485,23 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
                     current.siteCount === 1 ? 'site' : 'sites'
                   }. Deleting a workspace would take its analytics with it, so a workspace must be empty first: delete its sites, then come back here.`
                 : isLastWorkspace
-                  ? 'This is your only workspace, and your account needs at least one. Create another workspace from the switcher in the header first, then delete this one.'
+                  ? 'This is your only workspace, and your account needs at least one. Create another workspace from the menu at the top of the sidebar first, then delete this one.'
                   : 'Its members lose access and any pending invites stop working. The workspace is empty, so no sites or analytics data are affected.'}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mx-6 border-t border-[#e6e5ea]/50 px-0 pb-5 pt-4">
+          <DialogFooter>
             {deleteBlocked ? (
-              <Button onClick={() => setConfirmOpen(false)} className="text-[13px] px-5">
-                Got it
-              </Button>
+              <Button onClick={() => setConfirmOpen(false)}>Got it</Button>
             ) : (
               <>
-                <Button
-                  variant="ghost"
-                  onClick={() => setConfirmOpen(false)}
-                  className="text-[13px] cursor-pointer"
-                >
+                <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
                   Cancel
                 </Button>
                 <Button
                   onClick={() => remove.mutate()}
                   isLoading={remove.isPending}
-                  className="bg-coral hover:bg-[#d06a4f] text-white shadow-none text-[13px] px-5 cursor-pointer"
+                  variant="destructive"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
                   Delete workspace
                 </Button>
               </>

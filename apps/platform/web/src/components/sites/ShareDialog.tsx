@@ -1,6 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, ExternalLink, Globe2, Lock } from 'lucide-react';
+import { Check, Copy, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,7 @@ export interface SharingState {
 
 type SharingField = keyof SharingState;
 
-/** Flat on/off switch: mint track when on, inset grey when off. */
+/** Flat on/off switch: sky track when on, inset grey when off. */
 function Switch({
   checked,
   onChange,
@@ -45,14 +45,14 @@ function Switch({
       onClick={() => onChange(!checked)}
       className={cn(
         'relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors cursor-pointer',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D3B4F]/30',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30',
         'disabled:cursor-default disabled:opacity-50',
-        checked ? 'bg-[#28E99F]' : 'bg-[#E6E4DE]'
+        checked ? 'bg-pri' : 'bg-well2'
       )}
     >
       <span
         className={cn(
-          'inline-block h-[18px] w-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(61,59,79,0.2)] transition-transform',
+          'inline-block h-[18px] w-[18px] rounded-full bg-canvas shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform',
           checked ? 'translate-x-[18px]' : 'translate-x-[2px]'
         )}
       />
@@ -72,8 +72,8 @@ function SectionRow({
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
       <div className="min-w-0">
-        <p className="text-[13px] font-semibold text-[#3D3B4F]">{title}</p>
-        <p className="text-[12px] text-[#9B9590]">{detail}</p>
+        <p className="font-semibold">{title}</p>
+        <p className="text-[13px] text-soft">{detail}</p>
       </div>
       {control}
     </div>
@@ -146,18 +146,6 @@ export function ShareDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent onClose={() => onOpenChange(false)} className="max-w-md">
         <DialogHeader>
-          <div
-            className={cn(
-              'mb-3 flex h-10 w-10 items-center justify-center rounded-xl',
-              sharing.public ? 'bg-[#28E99F]/20 text-[#3D3B4F]' : 'bg-[#F2F1ED] text-[#6E6C7C]'
-            )}
-          >
-            {sharing.public ? (
-              <Globe2 className="h-5 w-5" strokeWidth={1.7} />
-            ) : (
-              <Lock className="h-5 w-5" strokeWidth={1.7} />
-            )}
-          </div>
           <DialogTitle>Share {siteName}</DialogTitle>
           <DialogDescription>
             A public dashboard anyone with the link can view, without signing in. Visitors can
@@ -166,10 +154,10 @@ export function ShareDialog({
         </DialogHeader>
 
         <DialogBody className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-4 rounded-[14px] bg-[#F2F1ED] px-4 py-3">
+          <div className="flex items-center justify-between gap-4 rounded-[14px] bg-well px-4 py-3">
             <div className="min-w-0">
-              <p className="text-[13.5px] font-semibold text-[#3D3B4F]">Public dashboard</p>
-              <p className="text-[12px] text-[#9B9590]">
+              <p className="font-semibold">Public dashboard</p>
+              <p className="text-[13px] text-soft">
                 {sharing.public
                   ? 'On - anyone with the link can view it.'
                   : 'Off - only your workspace can view it.'}
@@ -186,16 +174,16 @@ export function ShareDialog({
             <div className="flex items-center gap-2">
               <code
                 id="share-url"
-                className="min-w-0 flex-1 select-all truncate rounded-[12px] border border-[#E6E4DE] px-3.5 py-2.5 font-mono text-[12px] text-[#3D3B4F]"
+                className="min-w-0 flex-1 select-all truncate rounded-[12px] border border-line px-3.5 py-2.5 font-mono text-[13px] text-ink"
               >
                 {shareUrl}
               </code>
               <button
                 onClick={copy}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#E6E4DE] px-3 text-[12px] font-semibold text-[#3D3B4F] hover:bg-[#F2F1ED] transition-colors cursor-pointer"
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-line px-3 text-[13px] font-semibold text-ink hover:bg-well transition-colors cursor-pointer"
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-[#1FC285]" />
+                  <Check className="h-3.5 w-3.5 text-up" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -206,7 +194,7 @@ export function ShareDialog({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Open the public dashboard"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E6E4DE] text-[#6E6C7C] hover:bg-[#F2F1ED] hover:text-[#3D3B4F] transition-colors"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line text-soft hover:bg-well hover:text-ink transition-colors"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -214,16 +202,12 @@ export function ShareDialog({
           )}
 
           <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9B9590]">
-              What it shows
-            </p>
-            <div className="divide-y divide-[#F2F1ED]">
+            <p className="mb-1 text-[13px] font-semibold text-soft">What it shows</p>
+            <div className="divide-y divide-line">
               <SectionRow
                 title="Traffic"
                 detail="Visitors, pages, sources, locations and devices"
-                control={
-                  <span className="shrink-0 text-[12px] font-medium text-[#9B9590]">Always</span>
-                }
+                control={<span className="shrink-0 text-[13px] font-medium text-soft">Always</span>}
               />
               <SectionRow
                 title="Goals"
@@ -259,22 +243,20 @@ export function ShareDialog({
                 }
               />
             </div>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-[#B5B0AA]">
+            <p className="mt-2 text-[13px] leading-relaxed text-soft">
               Links, bots, agent tools and the live view always stay private.
             </p>
           </div>
 
           {save.isError && (
-            <p className="text-[12px] text-[#e07a5f]">
+            <p className="text-[13px] text-dn">
               {(save.error as Error).message}. Your change wasn&rsquo;t saved.
             </p>
           )}
         </DialogBody>
 
-        <DialogFooter className="mx-6 border-t border-[#e6e5ea]/50 px-0 pb-5 pt-4">
-          <Button onClick={() => onOpenChange(false)} className="px-5 text-[13px] shadow-none">
-            Done
-          </Button>
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)}>Done</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

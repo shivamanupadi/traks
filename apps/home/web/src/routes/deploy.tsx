@@ -1,26 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { EVENTS, failedStep, track } from '@/lib/track';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { Cloud, KeyRound, Server, ShieldCheck } from 'lucide-react';
 import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  ExternalLink,
-  KeyRound,
-  RotateCw,
-  Server,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
-import {
-  Card,
-  ConnectSection,
-  ErrorBox,
-  BackButton,
-  PrimaryButton,
-  StepList,
-  TokenField,
-  WizardShell,
   catalogTokenUrl,
   collapse,
   createSession,
@@ -30,6 +12,21 @@ import {
   type InstanceRow,
   type StepEvent,
 } from '../deploy/shared';
+import {
+  BackButton,
+  Button,
+  ClaimCode,
+  ConnectSection,
+  Address,
+  ErrorBox,
+  OpenTraks,
+  Picker,
+  Run,
+  RunChart,
+  STORAGE_TOKEN_HELP,
+  TokenField,
+  Wizard,
+} from '../deploy/ui';
 
 export const Route = createFileRoute('/deploy')({
   component: DeployWizard,
@@ -55,7 +52,7 @@ const PHASE_INDEX: Record<Phase, number> = {
   setup: 2,
   deploying: 3,
   failed: 3,
-  done: 3,
+  done: 4,
 };
 
 const INTERRUPTED_MSG =
@@ -357,427 +354,366 @@ function DeployWizard(): ReactElement {
     }
   };
 
-  return (
-    <WizardShell
-      title="Deploy Traks"
-      subtitle="Your own analytics instance, in your Cloudflare account"
-      link={{ href: '/changelog', label: 'Release notes' }}
-      progress={{ current: PHASE_INDEX[phase], total: 4 }}
-    >
-      {phase === 'intro' && (
-        <Card
-          footer={
-            <>
-              <button
-                onClick={() => void navigate({ to: '/' })}
-                className="mr-auto inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold text-[#6E6C7C] transition-colors hover:bg-[#F2F1ED] hover:text-[#3D3B4F] cursor-pointer"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Back to traks.dev
-              </button>
-              <PrimaryButton onClick={() => void begin()} busy={busy}>
-                Get started
-                <ArrowRight className="h-4 w-4" />
-              </PrimaryButton>
-            </>
-          }
-        >
-          <h2 className="mb-1 text-[16.5px] font-bold text-[#3D3B4F]">
-            Deploy Traks to your Cloudflare account
-          </h2>
-          <p className="mb-5 text-[13px] text-[#9B99A6]">Here&rsquo;s what will happen</p>
-          {error && <ErrorBox>{error}</ErrorBox>}
-          <div className="space-y-2.5">
-            {[
-              connect.oauthEnabled
-                ? {
-                    icon: KeyRound,
-                    title: 'Sign in with Cloudflare',
-                    desc: 'Approve the exact permissions on Cloudflare’s own consent screen. Access is temporary and never stored. One storage token is pasted separately; it stays with your instance.',
-                  }
-                : {
-                    icon: KeyRound,
-                    title: 'Create two tokens, pre-filled, one click each',
-                    desc: 'Links open the Cloudflare dashboard with the exact permissions already selected. Click Create, copy, paste. We verify both before touching anything.',
-                  },
-              {
-                icon: Server,
-                title: 'We set Traks up for you',
-                desc: 'Two Workers, a D1 database, KV, R2 with Data Catalog, and an event pipeline, live on your workers.dev URL in about two minutes.',
-              },
-              {
-                icon: ShieldCheck,
-                title: 'Yours, entirely',
-                desc: 'Everything runs in your account. Your tokens are used for this deploy only, never stored. Cookieless analytics, no consent banners.',
-              },
-            ].map(item => (
-              <div
-                key={item.title}
-                className="flex items-start gap-3.5 rounded-2xl border border-[#EEEEF2] bg-[#F6F5F2] p-4"
-              >
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-pill">
-                  <item.icon className="h-4 w-4 text-[#3D3B4F]" strokeWidth={1.8} />
-                </span>
-                <div>
-                  <p className="text-[13.5px] font-semibold text-[#3D3B4F]">{item.title}</p>
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#9B99A6]">{item.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+  const account = connect.accounts.find(a => a.id === connect.accountId)?.name;
+  const frame = {
+    name: 'Deploy',
+    link: { href: '/changelog', label: 'Release notes' },
+    current: PHASE_INDEX[phase],
+    steps: [
+      { label: 'What happens' },
+      {
+        label: 'Connect',
+        value: connect.oauthSignedIn
+          ? connect.cfEmail || 'Signed in'
+          : account && `${account}, by token`,
+      },
+      {
+        label: 'Name and address',
+        value: result?.apiUrl.replace('https://', '') ?? (zoneId ? previewApiHost : instanceName),
+      },
+      { label: 'Deploy', value: 'Finished' },
+    ],
+  };
 
-      {phase === 'tokens' && (
-        <Card
-          footer={
-            <>
-              <BackButton onClick={() => setPhase('intro')} disabled={busy} />
-              <PrimaryButton
-                onClick={() => void continueFromTokens()}
-                busy={busy}
-                disabled={connect.installerStatus !== 'ok' || catalogToken.trim().length < 20}
-              >
-                Continue
-                <ArrowRight className="h-4 w-4" />
-              </PrimaryButton>
-            </>
-          }
-        >
-          <h2 className="mb-1 text-[16.5px] font-bold text-[#3D3B4F]">
-            {connect.oauthEnabled ? 'Connect your Cloudflare account' : 'Two tokens, two clicks'}
-          </h2>
-          <p className="mb-5 text-[13px] leading-relaxed text-[#9B99A6]">
+  if (phase === 'intro') {
+    return (
+      <Wizard
+        {...frame}
+        title="Deploy Traks to your Cloudflare account"
+        lead="Here is what will happen."
+        actions={
+          <>
+            <Button onClick={() => void begin()} busy={busy}>
+              Get started
+            </Button>
+            <Link className="btn" to="/">
+              Back to traks.dev
+            </Link>
+          </>
+        }
+      >
+        {error && <ErrorBox>{error}</ErrorBox>}
+        <ul className="facts">
+          <li>
+            <KeyRound className="i" />
             {connect.oauthEnabled ? (
+              <div>
+                <b>Sign in with Cloudflare</b>
+                <p>
+                  Approve the exact permissions on Cloudflare’s own screen. Access is temporary and
+                  never stored. You paste one storage token separately; it stays with your instance.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <b>Create two tokens, one click each</b>
+                <p>
+                  The links open Cloudflare with the permissions already picked. Create, copy,
+                  paste. We check both before touching anything.
+                </p>
+              </div>
+            )}
+          </li>
+          <li>
+            <Server className="i" />
+            <div>
+              <b>We set Traks up for you</b>
+              <p>
+                Two Workers, a D1 database, KV, R2 with Data Catalog and an event pipeline. Live on
+                your workers.dev address in about two minutes.
+              </p>
+            </div>
+          </li>
+          <li>
+            <ShieldCheck className="i" />
+            <div>
+              <b>Yours, entirely</b>
+              <p>
+                Everything runs in your account. traks.dev keeps no tokens: the storage token goes
+                to your instance and stays there. No cookies, no consent banners.
+              </p>
+            </div>
+          </li>
+        </ul>
+      </Wizard>
+    );
+  }
+
+  if (phase === 'tokens') {
+    return (
+      <Wizard
+        {...frame}
+        title={connect.oauthEnabled ? 'Connect your Cloudflare account' : 'Two tokens, two clicks'}
+        lead={
+          connect.oauthEnabled
+            ? 'Sign in to approve what Traks needs. That access ends within the hour and is never stored. Then paste one storage token, which stays with your instance.'
+            : 'Each button opens Cloudflare with the permissions already picked. The installer token is used for this deploy only and never stored. The storage token stays with your instance.'
+        }
+        actions={
+          <>
+            <Button
+              onClick={() => void continueFromTokens()}
+              busy={busy}
+              disabled={connect.installerStatus !== 'ok' || catalogToken.trim().length < 20}
+            >
+              Continue
+            </Button>
+            <BackButton onClick={() => setPhase('intro')} disabled={busy} />
+          </>
+        }
+      >
+        {error && <ErrorBox>{error}</ErrorBox>}
+        <ConnectSection connect={connect} purpose="deploy" />
+        {connect.existingInstalls.map(inst => (
+          <div key={inst.id} className="info">
+            <div className="row wrap">
+              <div className="grow">
+                <b>
+                  Traks is already installed in{' '}
+                  {connect.accounts.find(a => a.id === inst.accountId)?.name ?? 'this account'}
+                </b>
+                <p className="soft num">
+                  {inst.instanceName}
+                  {inst.deployedVersion && `, version ${inst.deployedVersion}`}
+                </p>
+              </div>
+              <Button
+                kind="s"
+                onClick={() =>
+                  void navigate({
+                    to: '/update',
+                    search: { instance: sessionId, name: inst.instanceName ?? undefined },
+                  })
+                }
+              >
+                Update it
+              </Button>
+            </div>
+            <p>
+              Continuing below installs a separate, second instance.{' '}
+              <button
+                className="lk"
+                onClick={() => void navigate({ to: '/destroy', search: { instance: sessionId } })}
+              >
+                Destroy an instance
+              </button>
+            </p>
+          </div>
+        ))}
+        <TokenField
+          id="catalog-token"
+          title="Storage token"
+          why="Your instance uses this to read its own history. It stays with your instance."
+          linkLabel="Create storage token"
+          linkUrl={catalogTokenUrl(connect.accountId)}
+          value={catalogToken}
+          onChange={v => {
+            setCatalogToken(v);
+            setCatalogStatus(undefined);
+          }}
+          status={catalogStatus}
+          detail={catalogDetail}
+          errorHelp={STORAGE_TOKEN_HELP}
+          lead={connect.installerStatus === 'ok'}
+        />
+      </Wizard>
+    );
+  }
+
+  if (phase === 'setup') {
+    const name = instanceName.trim();
+    return (
+      <Wizard
+        {...frame}
+        title="Name your instance"
+        lead="Where Traks goes, and what its parts are called."
+        actions={
+          <>
+            <Button
+              onClick={() => void deploy()}
+              busy={busy}
+              disabled={!nameOk || !zoneKnown || (zoneId !== '' && !subOk)}
+            >
+              Deploy Traks
+            </Button>
+            <BackButton onClick={() => setPhase('tokens')} disabled={busy} />
+          </>
+        }
+      >
+        {connect.accounts.length > 0 && (
+          <p className="who">
+            <Cloud className="i" />
+            <span>
+              Deploying into <b>{account}</b>
+            </span>
+          </p>
+        )}
+        <div className="f">
+          {showNameEdit ? (
+            <>
+              <label htmlFor="instance-name">Instance name</label>
+              <input
+                id="instance-name"
+                className={nameOk ? 'in' : 'in no'}
+                value={instanceName}
+                onChange={e => setInstanceName(e.target.value)}
+                placeholder="traks"
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-describedby="instance-name-help"
+                aria-invalid={!nameOk || undefined}
+              />
+            </>
+          ) : (
+            <>
+              <span className="lb">Instance name</span>
+              <div className="in fix">
+                <b>{instanceName}</b>
+                <button className="lk" onClick={() => setShowNameEdit(true)}>
+                  Change
+                </button>
+              </div>
+            </>
+          )}
+          <p id="instance-name-help" className={nameOk ? 'hp' : 'hp dn'}>
+            {nameOk ? (
               <>
-                Sign in to approve the permissions Traks needs; access expires within the hour and
-                nothing is stored. Then paste one storage token, which stays with your instance.
+                Everything created in your account starts with it, such as <b>{name}-api</b>, your
+                dashboard, and <b>{name}-collect</b>, the tracker.
+                {!showNameEdit && ' Keep it unless you run several, for example a staging copy.'}
+              </>
+            ) : (
+              '3 to 21 characters, starting with a letter: lowercase letters, digits and dashes only.'
+            )}
+          </p>
+        </div>
+        <Picker
+          id="deploy-domain"
+          label="Domain"
+          value={zoneId}
+          options={[
+            { value: '', label: 'workers.dev', note: 'Default, no setup' },
+            ...zones.map(z => ({ value: z.id, label: z.name })),
+          ]}
+          onChange={setZoneId}
+          help={
+            !zoneId && (
+              <>
+                Your dashboard will live at {nameOk ? name : 'traks'}
+                -api.&lt;your-subdomain&gt;.workers.dev.
+                {zones.length === 0 && ' Add a domain to Cloudflare to use your own.'}
+              </>
+            )
+          }
+        />
+        {zoneId && (
+          <div className="f">
+            <label htmlFor="domain-sub">Subdomain</label>
+            <div className="subr">
+              <input
+                id="domain-sub"
+                className={subOk ? 'in' : 'in no'}
+                value={domainSub}
+                onChange={e => setDomainSub(e.target.value)}
+                placeholder="analytics"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-describedby="domain-sub-help"
+                aria-invalid={!subOk || undefined}
+              />
+              <span>.{zoneName}</span>
+            </div>
+            <p id="domain-sub-help" className={subOk ? 'hp' : 'hp dn'}>
+              {subOk ? (
+                <>
+                  Dashboard at <b>{previewApiHost}</b>, tracker at <b>{previewCollectHost}</b>. DNS
+                  records and certificates are made for you. Leave it empty to use the domain
+                  itself.
+                </>
+              ) : (
+                'Lowercase letters, digits and dashes, or empty for the domain itself.'
+              )}
+            </p>
+          </div>
+        )}
+      </Wizard>
+    );
+  }
+
+  if (phase === 'done' && result) {
+    const href = claimUrl(result, connect.cfEmail);
+    return (
+      <Wizard
+        {...frame}
+        title="Your Traks is live"
+        lead="Everything is deployed and checked in your account."
+        actions={<OpenTraks href={href} />}
+      >
+        <RunChart steps={steps} finished />
+        <Address href={href} url={result.apiUrl} />
+        <div className="info">
+          <b>Claim your instance</b>
+          <p>
+            {result.claimCode ? (
+              <>
+                Open it from this page and pick a password. The link carries a one-time claim code,
+                so only you can create the owner account.
+                {connect.cfEmail && (
+                  <>
+                    {' '}
+                    Sign up as <strong>{connect.cfEmail}</strong>.
+                  </>
+                )}{' '}
+                Lost the link? Run Update here to get a fresh code.
               </>
             ) : (
               <>
-                Each link opens Cloudflare with the permissions pre-selected. Click{' '}
-                <span className="font-medium text-[#6E6C7C]">Continue to summary</span>, then{' '}
-                <span className="font-medium text-[#6E6C7C]">Create Token</span>, and paste it here.
-                Tokens are used for this deploy only and never stored.
+                Open it and create your owner account
+                {connect.cfEmail && (
+                  <>
+                    {' '}
+                    as <strong>{connect.cfEmail}</strong>
+                  </>
+                )}
+                . Sign-ups close afterwards. Then add your site and paste the tracking snippet it
+                gives you.
               </>
             )}
           </p>
-          {error && <ErrorBox>{error}</ErrorBox>}
-          <div className="space-y-5">
-            <ConnectSection connect={connect} compactToken />
-            {connect.existingInstalls.length > 0 && (
-              <div className="space-y-3">
-                {connect.existingInstalls.map(inst => (
-                  <div
-                    key={inst.id}
-                    className="rounded-2xl border border-[#EEEEF2] bg-[#F6F5F2] p-4"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-[#3D3B4F]">
-                          Traks is already installed in{' '}
-                          {connect.accounts.find(a => a.id === inst.accountId)?.name ??
-                            'this account'}
-                        </p>
-                        <p className="mt-0.5 truncate text-[12px] text-[#9B9590]">
-                          <span className="font-mono">{inst.instanceName}</span>
-                          {inst.deployedVersion && <> · v{inst.deployedVersion}</>}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() =>
-                          void navigate({
-                            to: '/update',
-                            search: { instance: sessionId, name: inst.instanceName ?? undefined },
-                          })
-                        }
-                        className="shrink-0 rounded-full bg-[#3D3B4F] px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-[#2C2B3B] transition-colors cursor-pointer"
-                      >
-                        Update it
-                      </button>
-                    </div>
-                    <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#9B99A6]">
-                      Updating and destroying have their own pages now. Continuing below installs a
-                      separate, second instance.{' '}
-                      <button
-                        onClick={() =>
-                          void navigate({ to: '/destroy', search: { instance: sessionId } })
-                        }
-                        className="font-semibold text-[#B3402F]/70 hover:text-[#B3402F] transition-colors cursor-pointer"
-                      >
-                        Destroy an instance…
-                      </button>
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-            <TokenField
-              id="catalog-token"
-              label="Analytics storage token"
-              help="Stays with your instance as its data-warehouse credential."
-              linkLabel="Create storage token (pre-filled)"
-              linkUrl={catalogTokenUrl(connect.accountId)}
-              value={catalogToken}
-              onChange={v => {
-                setCatalogToken(v);
-                setCatalogStatus(undefined);
-              }}
-              status={catalogStatus}
-              statusDetail={catalogDetail}
-              errorHelp="Use the pre-filled storage-token link (scoped to the selected account), click “Create Token”, and paste the token value, not the token ID."
-            />
-          </div>
-        </Card>
-      )}
+          {result.claimCode && <ClaimCode code={result.claimCode} />}
+        </div>
+      </Wizard>
+    );
+  }
 
-      {phase === 'setup' && (
-        <Card
-          footer={
-            <>
-              <BackButton onClick={() => setPhase('tokens')} disabled={busy} />
-              <PrimaryButton
-                onClick={() => void deploy()}
-                busy={busy}
-                disabled={!nameOk || !zoneKnown || (zoneId !== '' && !subOk)}
-              >
-                <Sparkles className="h-4 w-4" />
-                Deploy Traks
-              </PrimaryButton>
-            </>
-          }
-        >
-          <h2 className="mb-1 text-[16.5px] font-bold text-[#3D3B4F]">Name your instance</h2>
-          <p className="mb-5 text-[13px] text-[#9B99A6]">
-            Where Traks deploys and what its resources are called
-          </p>
-          <div className="space-y-4">
-            {connect.accounts.length > 0 && (
-              <p className="rounded-xl bg-[#F2F1ED] px-4 py-3 text-[12.5px] text-[#6E6C7C]">
-                Deploying into{' '}
-                <span className="font-semibold text-[#3D3B4F]">
-                  {connect.accounts.find(a => a.id === connect.accountId)?.name}
-                </span>
-              </p>
-            )}
-            <div>
-              <label
-                htmlFor="instance-name"
-                className="mb-1.5 block text-[12.5px] font-semibold text-[#3D3B4F]"
-              >
-                Instance name
-              </label>
-              {!showNameEdit ? (
-                <div className="flex h-11 w-full items-center justify-between rounded-2xl bg-[#F2F1ED] px-4">
-                  <span className="font-mono text-[13.5px] text-[#3D3B4F]">{instanceName}</span>
-                  <button
-                    onClick={() => setShowNameEdit(true)}
-                    className="text-[12px] font-semibold text-[#6E6C7C] hover:text-[#3D3B4F] transition-colors cursor-pointer"
-                  >
-                    Change
-                  </button>
-                </div>
-              ) : (
-                <input
-                  id="instance-name"
-                  value={instanceName}
-                  onChange={e => setInstanceName(e.target.value)}
-                  placeholder="traks"
-                  autoFocus
-                  className="h-11 w-full rounded-2xl border-none bg-white px-4 text-[13.5px] text-[#3D3B4F] shadow-[inset_0_0_0_1px_#E5E5EB] focus:shadow-[inset_0_0_0_1.5px_#3D3B4F] focus:outline-none"
-                />
-              )}
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#9B99A6]">
-                {!showNameEdit ? (
-                  <>
-                    Prefixes everything created in your account:{' '}
-                    <span className="font-mono text-[#6E6C7C]">{instanceName.trim()}-api</span>{' '}
-                    (dashboard),{' '}
-                    <span className="font-mono text-[#6E6C7C]">{instanceName.trim()}-collect</span>{' '}
-                    (tracker), database, storage. The default is right for a single instance; change
-                    it only to run several (e.g. a staging copy).
-                  </>
-                ) : nameOk ? (
-                  <>
-                    Prefixes everything created in your account: workers{' '}
-                    <span className="font-mono text-[#6E6C7C]">{instanceName.trim()}-api</span>{' '}
-                    (your dashboard) and{' '}
-                    <span className="font-mono text-[#6E6C7C]">{instanceName.trim()}-collect</span>{' '}
-                    (the tracker), plus the database and storage.
-                  </>
-                ) : (
-                  <span className="text-[#B3402F]">
-                    3 to 21 characters, starting with a letter: lowercase letters, digits, and
-                    dashes only.
-                  </span>
-                )}
-              </p>
-            </div>
-            <div>
-              <label
-                htmlFor="deploy-domain"
-                className="mb-1.5 block text-[12.5px] font-semibold text-[#3D3B4F]"
-              >
-                Domain
-              </label>
-              <select
-                id="deploy-domain"
-                value={zoneId}
-                onChange={e => setZoneId(e.target.value)}
-                className="h-11 w-full cursor-pointer rounded-2xl border-none bg-white px-4 text-[13.5px] text-[#3D3B4F] shadow-[inset_0_0_0_1px_#E5E5EB] focus:shadow-[inset_0_0_0_1.5px_#3D3B4F] focus:outline-none"
-              >
-                <option value="">workers.dev (default, no setup)</option>
-                {zones.map(z => (
-                  <option key={z.id} value={z.id}>
-                    {z.name}
-                  </option>
-                ))}
-              </select>
-              {zoneId ? (
-                <div className="mt-3">
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="domain-sub"
-                      value={domainSub}
-                      onChange={e => setDomainSub(e.target.value)}
-                      placeholder="analytics"
-                      className="h-11 w-40 rounded-2xl border-none bg-white px-4 text-[13.5px] text-[#3D3B4F] shadow-[inset_0_0_0_1px_#E5E5EB] focus:shadow-[inset_0_0_0_1.5px_#3D3B4F] focus:outline-none"
-                    />
-                    <span className="text-[13.5px] text-[#6E6C7C]">
-                      .{zones.find(z => z.id === zoneId)?.name}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#9B99A6]">
-                    {subOk ? (
-                      <>
-                        Dashboard at{' '}
-                        <span className="font-mono text-[#6E6C7C]">{previewApiHost}</span>, tracker
-                        served from{' '}
-                        <span className="font-mono text-[#6E6C7C]">{previewCollectHost}</span>. DNS
-                        records and certificates are created automatically. Leave the box empty to
-                        use the domain itself.
-                      </>
-                    ) : (
-                      <span className="text-[#B3402F]">
-                        Subdomain: lowercase letters, digits, and dashes (or empty for the root
-                        domain).
-                      </span>
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <p className="mt-1.5 text-[11.5px] text-[#9B99A6]">
-                  Your dashboard will live at{' '}
-                  <span className="font-mono text-[#6E6C7C]">
-                    {nameOk ? instanceName.trim() : 'traks'}
-                    -api.&lt;your-subdomain&gt;.workers.dev
-                  </span>
-                  {zones.length === 0 && '. Add a domain to Cloudflare to use your own.'}
-                </p>
-              )}
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {(phase === 'deploying' || phase === 'failed') && (
-        <Card
-          footer={
-            phase === 'failed' ? (
-              <>
-                <BackButton onClick={() => setPhase('setup')} disabled={busy} />
-                <PrimaryButton onClick={() => void deploy()} busy={busy}>
-                  <RotateCw className="h-4 w-4" />
-                  Retry deploy
-                </PrimaryButton>
-              </>
-            ) : undefined
-          }
-        >
-          <h2 className="mb-1 text-[16.5px] font-bold text-[#3D3B4F]">Deploying Traks</h2>
-          <p className="mb-5 text-[13px] text-[#9B99A6]">
-            Setting everything up in your Cloudflare account
-          </p>
-          <StepList steps={steps} startingLabel="Starting the deploy…" />
-          {phase === 'failed' && error && (
-            <p className="mt-4 rounded-xl bg-[#F7DCD4] px-4 py-3 text-[12.5px] leading-relaxed text-[#8F3B2C]">
-              {error}
-            </p>
-          )}
-        </Card>
-      )}
-
-      {phase === 'done' && result && (
-        <Card
-          footer={
-            <a
-              href={claimUrl(result, connect.cfEmail)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-mint px-6 text-[13.5px] font-bold text-[#123326] transition-all hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(40,233,159,0.35)]"
-            >
-              Open your Traks
-              <ArrowRight className="h-4 w-4" />
-            </a>
-          }
-        >
-          <div className="flex flex-col items-center pt-2 text-center">
-            <CheckCircle2 className="mb-3 h-12 w-12 text-mint" strokeWidth={1.5} />
-            <h2 className="text-[17px] font-bold text-[#3D3B4F]">Your Traks instance is live 🎉</h2>
-            <p className="mb-5 mt-1 text-[13px] text-[#9B99A6]">
-              Everything deployed and verified in your account
-            </p>
-            <a
-              href={claimUrl(result, connect.cfEmail)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#E5E5EB] bg-white px-5 py-2.5 text-[13.5px] font-semibold text-[#3D3B4F] hover:border-[#cbcad4] transition-colors"
-            >
-              {result.apiUrl.replace('https://', '')}
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <div className="w-full rounded-2xl border border-[#EEEEF2] bg-[#F6F5F2] p-4 text-left">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-[#3D3B4F]">
-                <ShieldCheck className="h-4 w-4" strokeWidth={1.8} />
-                Claim your instance
-              </p>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-[#9B99A6]">
-                {result.claimCode ? (
-                  <>
-                    Open it from this page and pick a password - the link carries a one-time claim
-                    code, so only you can create the owner account.
-                    {connect.cfEmail && (
-                      <>
-                        {' '}
-                        Sign up as{' '}
-                        <span className="font-medium text-[#6E6C7C]">{connect.cfEmail}</span>.
-                      </>
-                    )}{' '}
-                    Lost the link? Run Update here to get a fresh code.
-                  </>
-                ) : (
-                  <>
-                    Open it and create your owner account
-                    {connect.cfEmail && (
-                      <>
-                        {' '}
-                        as <span className="font-medium text-[#6E6C7C]">{connect.cfEmail}</span>
-                      </>
-                    )}
-                    . Sign-ups close afterwards. Then add your site and paste the tracking snippet
-                    it gives you.
-                  </>
-                )}
-              </p>
-              {result.claimCode && (
-                <p className="mt-2 font-mono text-[12px] text-[#6E6C7C]">
-                  Claim code: <span className="select-all">{result.claimCode}</span>
-                </p>
-              )}
-            </div>
-          </div>
-        </Card>
-      )}
-    </WizardShell>
+  const failed = phase === 'failed';
+  return (
+    <Wizard
+      {...frame}
+      failed={failed}
+      title={failed ? 'The deploy stopped' : 'Deploying Traks'}
+      lead={
+        failed
+          ? 'Everything already created is used again.'
+          : steps.length
+            ? 'Setting everything up in your Cloudflare account.'
+            : 'Starting the deploy…'
+      }
+      actions={
+        failed && (
+          <>
+            <Button onClick={() => void deploy()} busy={busy}>
+              Retry deploy
+            </Button>
+            <BackButton onClick={() => setPhase('setup')} disabled={busy} />
+          </>
+        )
+      }
+    >
+      <Run steps={steps} failed={failed} error={error} />
+    </Wizard>
   );
 }

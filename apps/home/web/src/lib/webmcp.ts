@@ -9,7 +9,7 @@
  * tools lands in our dashboard's "Agent Tools (WebMCP)" panel.
  */
 import { INSTALL_GUIDES, guideWithSnippet, type InstallGuide } from '@traks/shared';
-import { TOC } from '@/docs/shared';
+import { TOC, topicPath } from '@/docs/toc';
 
 interface ToolContent {
   content: { type: 'text'; text: string }[];
@@ -36,8 +36,8 @@ const OVERVIEW = `Traks is free, self-hosted web analytics that deploys into the
 Key facts:
 - Privacy-first: no cookies, no fingerprinting; visitor ids rotate daily. Analytics data never leaves the user's Cloudflare account.
 - Features: realtime dashboard and live map, pageviews/sources/locations/devices, custom events with properties, goals, funnels, UTM tracking, AI-assistant referrer breakdown, bot traffic counts, and WebMCP agent tool-call analytics.
-- Built for agents: every deployed instance exposes an MCP server (/api/mcp, personal access token auth) so coding agents can query stats, manage goals/funnels, and fetch tracking snippets. See https://traks.dev/docs#agents
-- Plausible-compatible ingest: existing Plausible snippets and Events API payloads work unchanged. See https://traks.dev/docs#plausible
+- Built for agents: every deployed instance exposes an MCP server (/api/mcp, personal access token auth) so coding agents can query stats, manage goals/funnels, and fetch tracking snippets. See https://traks.dev/docs/agents
+- Plausible-compatible ingest: existing Plausible snippets and Events API payloads work unchanged. See https://traks.dev/docs/plausible
 - Deploy: one wizard at https://traks.dev/deploy ("Sign in with Cloudflare", ~2 minutes). Docs: https://traks.dev/docs`;
 
 const TOOLS: ToolDef[] = [
@@ -51,14 +51,11 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_docs',
-    description:
-      'Table of contents of the Traks documentation, with a direct URL per section.',
+    description: 'Table of contents of the Traks documentation, with a direct URL per page.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     execute: async () =>
-      text(
-        TOC.map(s => `[${s.group}] ${s.label}: https://traks.dev/docs#${s.id}`).join('\n')
-      ),
+      text(TOC.map(s => `[${s.group}] ${s.label}: https://traks.dev${topicPath(s.id)}`).join('\n')),
   },
   {
     name: 'list_install_guides',
@@ -89,7 +86,9 @@ const TOOLS: ToolDef[] = [
           `Unknown platform "${slug}". Available: ${INSTALL_GUIDES.map(g => g.slug).join(', ')}`
         );
       }
-      return text(renderGuide(guideWithSnippet(found, 'YOUR_SITE_KEY', 'https://YOUR_COLLECT_URL')));
+      return text(
+        renderGuide(guideWithSnippet(found, 'YOUR_SITE_KEY', 'https://YOUR_COLLECT_URL'))
+      );
     },
   },
 ];

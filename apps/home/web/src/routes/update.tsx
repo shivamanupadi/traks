@@ -1,17 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { EVENTS, failedStep, track } from '@/lib/track';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, Check, CheckCircle2, ExternalLink, RotateCw } from 'lucide-react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import {
-  Card,
-  ConnectSection,
-  ErrorBox,
-  NoteBox,
-  BackButton,
-  PrimaryButton,
-  StepList,
-  TokenField,
-  WizardShell,
   catalogTokenUrl,
   collapse,
   createSession,
@@ -22,7 +13,24 @@ import {
   type InstanceRow,
   type StepEvent,
 } from '../deploy/shared';
-import { ReleaseNotes, entriesBetween, compareVersions, useChangelog } from '@/changelog/shared';
+import {
+  Address,
+  BackButton,
+  Button,
+  ClaimCode,
+  ConnectSection,
+  ErrorBox,
+  Hint,
+  NoteBox,
+  OpenTraks,
+  Run,
+  RunChart,
+  STORAGE_TOKEN_HELP,
+  TokenField,
+  Wizard,
+} from '../deploy/ui';
+import { entriesBetween, compareVersions, useChangelog } from '@/changelog/data';
+import { Release } from '@/changelog/Release';
 
 /**
  * Search params. `instance` is a wizard session to resume. `url`, `name`
@@ -50,7 +58,7 @@ const PHASE_INDEX: Record<Phase, number> = {
   connect: 0,
   updating: 1,
   failed: 1,
-  done: 2,
+  done: 3,
 };
 
 const INTERRUPTED_MSG =
@@ -402,325 +410,232 @@ function UpdateWizard(): ReactElement {
   const accountName = (id: string | null | undefined): string =>
     connect.accounts.find(a => a.id === id)?.name ?? 'your account';
 
-  return (
-    <WizardShell
-      title="Update Traks"
-      subtitle={
-        latest
-          ? `Latest release v${latest}. Your data and settings stay.`
-          : 'Data and settings stay'
-      }
-      link={{ href: '/changelog', label: latest ? `What's new in v${latest}` : 'Release notes' }}
-      progress={{ current: PHASE_INDEX[phase], total: 3 }}
-    >
-      {phase === 'connect' && (
-        <Card>
-          {connect.installerStatus !== 'ok' && (
-            <>
-              <h2 className="mb-1 text-[16.5px] font-bold text-[#3D3B4F]">
-                Connect your Cloudflare account
-              </h2>
-              <p className="mb-5 text-[13px] leading-relaxed text-[#9B99A6]">
-                So we can find your instance. The access token is used for this update only and
-                never stored.
-              </p>
-            </>
-          )}
-          {error && <ErrorBox>{error}</ErrorBox>}
-          {hintName && connect.installerStatus !== 'ok' && (
-            <div className="mb-5 rounded-2xl border border-[#EEEEF2] bg-[#F6F5F2] px-4 py-3">
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#9B99A6]">
-                Updating
-              </p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] font-semibold text-[#3D3B4F]">
-                <span className="font-mono">{hintName}</span>
-                {hintVersion && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums">
-                    <span className="text-[#9B99A6]">v{hintVersion}</span>
-                    <ArrowRight className="h-3 w-3 text-[#9B99A6]" />v{latest ?? '…'}
-                  </span>
-                )}
-                {hintUrl && (
-                  <span className="truncate text-[12px] font-normal text-[#9B99A6]">
-                    {hintUrl.replace('https://', '')}
-                  </span>
-                )}
-              </p>
-            </div>
-          )}
-          <ConnectSection connect={connect} compactToken />
-          {hintMissing && (
-            <div className="mt-4">
-              <NoteBox>
-                No instance named <span className="font-mono">{hintName}</span> was found in the
-                connected {connect.accounts.length === 1 ? 'account' : 'accounts'}. Sign in with the
-                Cloudflare account that runs it.
-              </NoteBox>
-            </div>
-          )}
+  const connected = connect.installerStatus === 'ok';
+  const several = connect.accounts.length > 1;
+  const frame = {
+    name: 'Update',
+    link: { href: '/changelog', label: latest ? `What’s new in ${latest}` : 'Release notes' },
+    current: PHASE_INDEX[phase],
+    steps: [
+      {
+        label: 'Connect',
+        value: connect.oauthSignedIn
+          ? connect.cfEmail || 'Signed in'
+          : connected
+            ? `${accountName(connect.accountId)}, by token`
+            : undefined,
+      },
+      { label: 'Update', value: target?.instanceName ?? undefined },
+      { label: 'Done' },
+    ],
+  };
 
-          {connect.installerStatus === 'ok' && (
-            <div className="mt-5">
-              {installs.length === 0 ? (
-                <NoteBox>
-                  No Traks instance was found in{' '}
-                  {connect.accounts.length === 1 ? 'this account' : 'these accounts'}. Looking to
-                  install one?{' '}
-                  <button
-                    onClick={() => void navigate({ to: '/deploy' })}
-                    className="font-semibold text-[#3D3B4F] underline-offset-2 hover:underline cursor-pointer"
-                  >
-                    Deploy Traks
-                  </button>
-                </NoteBox>
-              ) : (
-                <>
-                  <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#9B99A6]">
-                    {installs.length === 1 ? 'Your instance' : 'Your instances'}
-                  </p>
-                  <ul className="space-y-2.5">
-                    {installs.map(inst => {
-                      const upToDate = Boolean(latest && latest === inst.deployedVersion);
-                      const needsToken = tokenFor === inst.id;
-                      const rowBusy = busy && target?.id === inst.id;
-                      const canRun = !needsToken || catalogToken.trim().length >= 20;
-                      return (
-                        <li
-                          key={inst.id}
-                          className="rounded-2xl border border-[#EEEEF2] bg-[#F6F5F2] p-4"
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <p className="truncate text-[13.5px] font-semibold text-[#3D3B4F]">
-                                <span className="font-mono">{inst.instanceName}</span>
-                                {connect.accounts.length > 1 && (
-                                  <span className="font-normal text-[#9B99A6]">
-                                    {' '}
-                                    in {accountName(inst.accountId)}
-                                  </span>
-                                )}
-                              </p>
-                              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#9B99A6]">
-                                {upToDate ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#3D3B4F]">
-                                    <Check className="h-3 w-3" strokeWidth={2.4} />v
-                                    {inst.deployedVersion} · up to date
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#3D3B4F]">
-                                    <span className="text-[#9B99A6]">
-                                      {inst.deployedVersion
-                                        ? `v${inst.deployedVersion}`
-                                        : 'unknown'}
-                                    </span>
-                                    <ArrowRight className="h-3 w-3 text-[#9B99A6]" />v
-                                    {latest ?? '…'}
-                                  </span>
-                                )}
-                                {inst.apiUrl && (
-                                  <span className="truncate">
-                                    {inst.apiUrl.replace('https://', '')}
-                                  </span>
-                                )}
-                                {inst.reachable === false && (
-                                  <span
-                                    title="The dashboard did not answer its health check; updating still works."
-                                    className="rounded-full bg-[#F7DCD4] px-2 py-0.5 text-[10.5px] font-semibold text-[#8F3B2C]"
-                                  >
-                                    not responding
-                                  </span>
-                                )}
-                              </p>
-                            </div>
-                            <PrimaryButton
-                              onClick={() => void update(inst)}
-                              busy={rowBusy}
-                              disabled={(busy && !rowBusy) || !canRun}
-                            >
-                              {upToDate ? (
-                                <>
-                                  <RotateCw className="h-4 w-4" />
-                                  Re-run
-                                </>
-                              ) : (
-                                <>
-                                  Update
-                                  <ArrowRight className="h-4 w-4" />
-                                </>
-                              )}
-                            </PrimaryButton>
-                          </div>
-
-                          {needsToken && (
-                            <div className="mt-4 border-t border-[#E6E4DE] pt-4">
-                              <p className="mb-3 rounded-xl bg-[#F7DCD4] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#8F3B2C]">
-                                {tokenReason ??
-                                  'This instance is missing part of its analytics storage, so this update needs a storage token to repair it.'}
-                              </p>
-                              <TokenField
-                                id={`catalog-token-${inst.id}`}
-                                label="Analytics storage token"
-                                help="Needed for this one repair; it stays with your instance."
-                                linkLabel="Create storage token (pre-filled)"
-                                linkUrl={catalogTokenUrl(inst.accountId ?? undefined)}
-                                value={catalogToken}
-                                onChange={v => {
-                                  setCatalogToken(v);
-                                  setCatalogStatus(undefined);
-                                }}
-                                status={catalogStatus}
-                                statusDetail={catalogDetail}
-                                errorHelp="Use the pre-filled storage-token link (scoped to the selected account), click “Create Token”, and paste the token value, not the token ID."
-                              />
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <p className="mt-4 text-[11.5px] leading-relaxed text-[#9B99A6]">
-                    The deploy re-runs on the same instance. Sites, data, and domain stay exactly as
-                    they are.
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-
-          {changelog && changelog.length > 0 && (
-            <div className="mt-6 border-t border-[#EEEEF2] pt-5">
-              <p className="mb-3 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#9B99A6]">
-                {pending.length > 1
-                  ? `What this update brings (${pending.length} releases)`
-                  : notesFrom && pending.length === 1
-                    ? 'What this update brings'
-                    : 'Latest release'}
-              </p>
-              {pending.length === 0 ? (
-                <p className="text-[12.5px] text-[#9B99A6]">
-                  You are on the latest release. Nothing new to install.
-                </p>
-              ) : (
-                <div className="space-y-5">
-                  {pending.map(entry => (
-                    <ReleaseNotes key={entry.version} entry={entry} />
-                  ))}
-                </div>
-              )}
-              {olderNotes.length > 0 && (
-                <details className="group mt-4">
-                  <summary className="cursor-pointer list-none text-[12.5px] font-semibold text-[#3D3B4F] underline-offset-2 hover:underline">
-                    Earlier releases ({olderNotes.length})
-                  </summary>
-                  <div className="mt-4 space-y-5 border-l-2 border-[#EEEEF2] pl-4">
-                    {olderNotes.map(entry => (
-                      <ReleaseNotes key={entry.version} entry={entry} />
-                    ))}
+  if (phase === 'connect') {
+    const listed = connected && installs.length > 0;
+    return (
+      <Wizard
+        {...frame}
+        title={listed ? (installs.length > 1 ? 'Your instances' : 'Your instance') : 'Update Traks'}
+        lead={
+          listed
+            ? 'The deploy runs again on the same instance. Sites, data and domain stay exactly as they are.'
+            : `${latest ? `The latest release is ${latest}. ` : ''}Connect your Cloudflare account so we can find your instance. The access is used for this update only and never stored.`
+        }
+      >
+        {error && <ErrorBox>{error}</ErrorBox>}
+        {hintName && !connected && (
+          <Hint
+            verb="Updating"
+            name={hintName}
+            versions={hintVersion && `${hintVersion} to ${latest ?? '…'}`}
+            url={hintUrl}
+          />
+        )}
+        <ConnectSection connect={connect} purpose="update" />
+        {hintMissing && (
+          <NoteBox>
+            No instance named <strong>{hintName}</strong> was found in the connected{' '}
+            {connect.accounts.length === 1 ? 'account' : 'accounts'}. Sign in with the Cloudflare
+            account that runs it.
+          </NoteBox>
+        )}
+        {connected && installs.length === 0 && (
+          <NoteBox>
+            No Traks instance was found in{' '}
+            {connect.accounts.length === 1 ? 'this account' : 'these accounts'}. Looking to install
+            one?{' '}
+            <Link className="lk" to="/deploy">
+              Deploy Traks
+            </Link>
+          </NoteBox>
+        )}
+        {listed && (
+          <div>
+            {installs.map(inst => {
+              const upToDate = Boolean(latest && latest === inst.deployedVersion);
+              const needsToken = tokenFor === inst.id;
+              const rowBusy = busy && target?.id === inst.id;
+              const canRun = !needsToken || catalogToken.trim().length >= 20;
+              return (
+                <div key={inst.id} className="inst">
+                  <div className="row">
+                    <div className="grow">
+                      <h3>
+                        {inst.instanceName}
+                        {several && <span className="soft"> in {accountName(inst.accountId)}</span>}
+                      </h3>
+                      <p className="num">
+                        {upToDate ? (
+                          <span className="up">{inst.deployedVersion}, up to date</span>
+                        ) : (
+                          `${inst.deployedVersion ?? 'Version unknown'} to ${latest ?? '…'}`
+                        )}
+                      </p>
+                      {inst.apiUrl && (
+                        <p className="soft trunc">{inst.apiUrl.replace('https://', '')}</p>
+                      )}
+                      {inst.reachable === false && (
+                        <p className="dn sm">Not responding. Updating still works.</p>
+                      )}
+                    </div>
+                    <Button
+                      kind={upToDate ? '' : 'pri'}
+                      onClick={() => void update(inst)}
+                      busy={rowBusy}
+                      disabled={(busy && !rowBusy) || !canRun}
+                    >
+                      {upToDate ? 'Run again' : 'Update'}
+                    </Button>
                   </div>
-                </details>
-              )}
-              <p className="mt-4 text-[12px] text-[#9B99A6]">
-                Full history at{' '}
-                <a
-                  href="/changelog"
-                  className="font-semibold text-[#3D3B4F] underline-offset-2 hover:underline"
-                >
-                  traks.dev/changelog
-                </a>
-                .
-              </p>
-            </div>
-          )}
-        </Card>
-      )}
-
-      {(phase === 'updating' || phase === 'failed') && (
-        <Card
-          footer={
-            phase === 'failed' ? (
-              <>
-                <BackButton onClick={() => setPhase('connect')} disabled={busy} />
-                {target && (
-                  <PrimaryButton onClick={() => void retry()} busy={busy}>
-                    <RotateCw className="h-4 w-4" />
-                    Retry update
-                  </PrimaryButton>
-                )}
-              </>
-            ) : undefined
-          }
-        >
-          <h2 className="mb-1 text-[16.5px] font-bold text-[#3D3B4F]">
-            {phase === 'failed' ? 'Update did not finish' : 'Updating'}
-            {target && (
-              <>
-                {' '}
-                <span className="font-mono">{target.instanceName}</span>
-              </>
-            )}
-            {latest && phase !== 'failed' && (
-              <span className="font-normal text-[#9B99A6]"> to v{latest}</span>
-            )}
-          </h2>
-          <p className="mb-5 text-[13px] text-[#9B99A6]">
-            {phase === 'failed'
-              ? 'Retries are safe; updates re-use everything already in place.'
-              : 'Safe to leave open, safe to come back to.'}
-          </p>
-          {phase === 'failed' && error && <ErrorBox>{error}</ErrorBox>}
-          <StepList steps={steps} startingLabel="Starting the update…" />
-        </Card>
-      )}
-
-      {phase === 'done' && result && (
-        <Card
-          footer={
-            <a
-              href={
-                result.claimCode
-                  ? `${result.apiUrl}/login?claim=${encodeURIComponent(result.claimCode)}`
-                  : result.apiUrl
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-mint px-6 text-[13.5px] font-bold text-[#123326] transition-all hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(40,233,159,0.35)]"
-            >
-              Open your Traks
-              <ArrowRight className="h-4 w-4" />
-            </a>
-          }
-        >
-          <div className="flex flex-col items-center pt-2 text-center">
-            <CheckCircle2 className="mb-3 h-12 w-12 text-mint" strokeWidth={1.5} />
-            <h2 className="text-[17px] font-bold text-[#3D3B4F]">
-              Updated to v{latest ?? 'the latest release'}
-            </h2>
-            <p className="mb-5 mt-1 text-[13px] text-[#9B99A6]">
-              Your data and settings are untouched. The new version is live now.
-            </p>
-            {result.claimCode && (
-              <p className="mb-5 -mt-3 max-w-[420px] text-[12.5px] leading-relaxed text-[#6E6C7C]">
-                This instance is still unclaimed. A fresh claim code was issued - open it from this
-                page to create the owner account. Claim code:{' '}
-                <span className="select-all font-mono">{result.claimCode}</span>
-              </p>
-            )}
-            <a
-              href={
-                result.claimCode
-                  ? `${result.apiUrl}/login?claim=${encodeURIComponent(result.claimCode)}`
-                  : result.apiUrl
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[#E5E5EB] bg-white px-5 py-2.5 text-[13.5px] font-semibold text-[#3D3B4F] hover:border-[#cbcad4] transition-colors"
-            >
-              {result.apiUrl.replace('https://', '')}
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+                  {needsToken && (
+                    <div className="rep">
+                      <ErrorBox>
+                        {tokenReason ??
+                          'This instance is missing part of its analytics storage, so this update needs a storage token to repair it.'}
+                      </ErrorBox>
+                      <TokenField
+                        id={`catalog-token-${inst.id}`}
+                        title="Storage token"
+                        why="Needed for this one repair. It stays with your instance."
+                        linkLabel="Create storage token"
+                        linkUrl={catalogTokenUrl(inst.accountId ?? undefined)}
+                        value={catalogToken}
+                        onChange={v => {
+                          setCatalogToken(v);
+                          setCatalogStatus(undefined);
+                        }}
+                        status={catalogStatus}
+                        detail={catalogDetail}
+                        errorHelp={STORAGE_TOKEN_HELP}
+                        lead
+                        plain
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </Card>
-      )}
-    </WizardShell>
+        )}
+        {changelog && changelog.length > 0 && (
+          <div className="nts">
+            <h2>
+              {pending.length > 1
+                ? `What this update brings, ${pending.length} releases`
+                : notesFrom && pending.length === 1
+                  ? 'What this update brings'
+                  : 'Latest release'}
+            </h2>
+            {pending.length === 0 && (
+              <p className="soft">You are on the latest release. Nothing new to install.</p>
+            )}
+            {pending.map(entry => (
+              <Release key={entry.version} entry={entry} />
+            ))}
+            {olderNotes.length > 0 && (
+              <details>
+                <summary>
+                  <ChevronRight className="i" />
+                  Earlier releases, {olderNotes.length}
+                </summary>
+                {olderNotes.map(entry => (
+                  <Release key={entry.version} entry={entry} />
+                ))}
+              </details>
+            )}
+            <p className="soft sm">
+              Full history in the{' '}
+              <a className="lk" href="/changelog">
+                changelog
+              </a>
+              .
+            </p>
+          </div>
+        )}
+      </Wizard>
+    );
+  }
+
+  if (phase === 'done' && result) {
+    const href = result.claimCode
+      ? `${result.apiUrl}/login?claim=${encodeURIComponent(result.claimCode)}`
+      : result.apiUrl;
+    return (
+      <Wizard
+        {...frame}
+        title={`Updated to ${latest ?? 'the latest release'}`}
+        lead="Your data and settings are untouched. The new version is live now."
+        actions={<OpenTraks href={href} />}
+      >
+        <RunChart steps={steps} finished />
+        {result.claimCode && (
+          <div className="info">
+            <b>This instance is still unclaimed</b>
+            <p>
+              A fresh claim code was issued. Open it from this page to create the owner account.
+            </p>
+            <ClaimCode code={result.claimCode} />
+          </div>
+        )}
+        <Address href={href} url={result.apiUrl} />
+      </Wizard>
+    );
+  }
+
+  const failed = phase === 'failed';
+  const which = target?.instanceName;
+  return (
+    <Wizard
+      {...frame}
+      failed={failed}
+      title={
+        failed
+          ? which
+            ? `${which} did not finish updating`
+            : 'The update did not finish'
+          : `Updating${which ? ` ${which}` : ''}${latest ? ` to ${latest}` : ''}`
+      }
+      lead={
+        failed
+          ? 'Retries are safe; updates use everything already in place.'
+          : steps.length
+            ? 'Safe to leave open, safe to come back to.'
+            : 'Starting the update…'
+      }
+      actions={
+        failed && (
+          <>
+            {target && (
+              <Button onClick={() => void retry()} busy={busy}>
+                Retry update
+              </Button>
+            )}
+            <BackButton onClick={() => setPhase('connect')} disabled={busy} />
+          </>
+        )
+      }
+    >
+      <Run steps={steps} failed={failed} error={error} />
+    </Wizard>
   );
 }

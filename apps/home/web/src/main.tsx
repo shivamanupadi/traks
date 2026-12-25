@@ -11,7 +11,7 @@ import '@/styles/index.css';
 // by now, so agent calls to these tools show up in our own analytics.
 registerWebmcpTools();
 
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, scrollRestoration: true, defaultPreload: 'intent' });
 
 declare module '@tanstack/react-router' {
   interface Register {

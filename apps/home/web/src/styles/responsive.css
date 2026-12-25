@@ -1,0 +1,180 @@
+/* narrow screens and reduced motion; last, so it wins */
+.in.tocm {
+  display: none;
+}
+.art .code + p {
+  margin-top: 18px;
+}
+@media (max-width: 940px) {
+  .top .nl {
+    display: none;
+  }
+  .top .burger {
+    display: grid;
+  }
+  .two,
+  .bill,
+  .hero .hh {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs {
+    display: block;
+  }
+  .toc {
+    display: none;
+  }
+  .in.tocm {
+    display: flex;
+    margin-top: 22px;
+  }
+  .art {
+    padding-top: 26px;
+  }
+  .wg {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    max-width: 704px;
+    padding-top: 26px;
+  }
+  .rail {
+    display: none;
+  }
+  .railm {
+    display: block;
+    font-size: 15px;
+    color: var(--soft);
+  }
+  .railm div {
+    display: flex;
+    gap: 5px;
+    margin-top: 9px;
+  }
+  .railm i {
+    flex: 1;
+    height: 5px;
+    border-radius: 5px;
+    background: var(--well2);
+  }
+  .railm i.a {
+    background: var(--p);
+  }
+}
+@media (max-width: 640px) {
+  .wtop .wk {
+    display: none;
+  }
+  .wtop .wrapx {
+    gap: 0;
+  }
+  .wtop .nl {
+    padding-left: 14px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .tkb {
+    padding: 18px 16px;
+  }
+  .tka .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .subr .in {
+    width: 138px;
+  }
+  .wrapx {
+    padding: 0 16px;
+  }
+  .wg {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .hero .hh p,
+  .sec .lead {
+    font-size: 17px;
+  }
+  .stage .wrapx {
+    padding: 0 8px 34px;
+  }
+  .cap {
+    padding: 0 8px;
+  }
+  .more span {
+    display: none;
+  }
+  .keep .kh {
+    display: none;
+  }
+  .keep > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .res li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .foot .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .foot .cols > :first-child {
+    grid-column: 1/-1;
+  }
+  .cost {
+    height: 240px;
+  }
+  .cost button:not([aria-checked='true']) span {
+    display: none;
+  }
+  .cost button:last-child span {
+    left: auto;
+    right: 0;
+    translate: 0;
+  }
+  .cx span {
+    visibility: hidden;
+    white-space: nowrap;
+    display: flex;
+    justify-content: center;
+  }
+  .cx .on {
+    visibility: visible;
+  }
+  .panel {
+    padding: 18px 16px;
+  }
+  .rel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wf .btn {
+    flex: 1 1 auto;
+  }
+  .dep {
+    height: 120px;
+  }
+  .end .sky {
+    height: 110px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* the phone menu */
+dialog .nl {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+}
+dialog .btn.full {
+  margin-top: 14px;
+}
+@media (max-width: 640px) {
+  .log0 {
+    padding-top: 36px;
+  }
+}

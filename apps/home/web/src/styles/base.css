@@ -1,0 +1,419 @@
+/* Self-hosted, latin only. Names in other scripts fall back to the system font. */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2')
+    format('woff2');
+}
+/*
+ * Traks website tokens, the same set as the dashboard: neutral greys plus one
+ * primary (sky). The primary is a fill, never text: use --pt (its readable
+ * shade) for coloured text and --pw (its wash) behind it. The site follows the
+ * device's theme. .tl0 and .td pin one theme for the light and dark scene.
+ */
+:root,
+.tl0 {
+  color-scheme: light;
+  --p: #86c5f4;
+  --onp: #18181b;
+  --bg: #fff;
+  --side: #f7f7f8;
+  --well: #f2f2f4;
+  --well2: #e6e6ea;
+  --line: #e8e8ec;
+  --ink: #18181b;
+  --soft: #5f5f69;
+  --faint: #6c6c76;
+  --up: #1b7a4b;
+  --dn: #b53d2c;
+  --dnw: #fbeeeb;
+  --pt: #2c6795;
+  --pw: #e7f3fd;
+  --tick: #3c3c44;
+  --pop: #fff;
+  --shade: 0 18px 50px -18px rgba(20, 20, 30, 0.28), 0 0 0 1px #e4e4e8;
+  --badfg: #fff;
+  --badhover: #9c3425;
+  --dashshade: rgba(30, 60, 90, 0.45);
+  --seg: #fff;
+  --field: #c9c9d0;
+  --map: #d9d9df;
+  --lost: #85858f;
+  --siding: #c9c9d0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #151517;
+    --side: #101012;
+    --well: #212125;
+    --well2: #303036;
+    --line: #2a2a2f;
+    --ink: #f4f4f6;
+    --soft: #acacb6;
+    --faint: #92929d;
+    --up: #6fd3a0;
+    --dn: #f0907f;
+    --dnw: #36211e;
+    --pt: #92cbf5;
+    --pw: #22303b;
+    --tick: #d8d8de;
+    --pop: #1c1c1f;
+    --shade: 0 18px 50px -18px #000, 0 0 0 1px #34343a;
+    --badfg: #18181b;
+    --badhover: #f4a697;
+    --dashshade: #000;
+    --seg: #3a3a41;
+    --field: #4a4a52;
+    --map: #34343b;
+    --lost: #9a9aa4;
+    --siding: #4b4b54;
+  }
+}
+.td {
+  color-scheme: dark;
+  --bg: #151517;
+  --side: #101012;
+  --well: #212125;
+  --well2: #303036;
+  --line: #2a2a2f;
+  --ink: #f4f4f6;
+  --soft: #acacb6;
+  --faint: #92929d;
+  --up: #6fd3a0;
+  --dn: #f0907f;
+  --dnw: #36211e;
+  --pt: #92cbf5;
+  --pw: #22303b;
+  --tick: #d8d8de;
+  --pop: #1c1c1f;
+  --shade: 0 18px 50px -18px #000, 0 0 0 1px #34343a;
+  --badfg: #18181b;
+  --badhover: #f4a697;
+  --dashshade: #000;
+  --seg: #3a3a41;
+  --field: #4a4a52;
+  --map: #34343b;
+  --lost: #9a9aa4;
+  --siding: #4b4b54;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  scroll-padding-top: 84px;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    500 16px/1.55 Figtree,
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+a {
+  color: inherit;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1 {
+  font-size: clamp(34px, 4.6vw, 60px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.03;
+  text-wrap: balance;
+}
+h2 {
+  font-size: clamp(26px, 2.9vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.033em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+h3 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.i {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.soft {
+  color: var(--soft);
+}
+.faint {
+  color: var(--faint);
+}
+.sm {
+  font-size: 14px;
+}
+.trunc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.up {
+  color: var(--up);
+}
+.dn {
+  color: var(--dn);
+}
+.grow {
+  flex: 1;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+code,
+.mono {
+  font:
+    500 0.9em/1.6 'Geist Mono',
+    ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.lk {
+  font-weight: 600;
+  color: var(--pt);
+  text-decoration: none;
+}
+.lk:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.lk {
+  display: inline;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--bg);
+}
+.btn:hover {
+  background: var(--well);
+}
+.btn.pri {
+  background: var(--p);
+  color: var(--onp);
+  box-shadow: none;
+}
+.btn.pri:hover {
+  background: color-mix(in srgb, var(--p) 88%, var(--ink));
+}
+.btn.bad {
+  background: var(--dn);
+  color: var(--badfg);
+  box-shadow: none;
+}
+.btn.bad:hover {
+  background: var(--badhover);
+}
+.btn:disabled {
+  background: var(--well);
+  color: var(--faint);
+  box-shadow: none;
+  cursor: default;
+}
+.btn.s {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
+  border-radius: 11px;
+}
+.btn .i {
+  width: 17px;
+  height: 17px;
+}
+.ib {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--soft);
+  flex: none;
+}
+.ib:hover {
+  background: var(--well);
+  color: var(--ink);
+}
+.wrapx {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+/* menus and dialogs */
+.pop {
+  position: fixed;
+  z-index: 80;
+  min-width: 240px;
+  max-width: calc(100vw - 16px);
+  max-height: min(560px, 72vh);
+  overflow: auto;
+  padding: 6px;
+  border-radius: 15px;
+  background: var(--pop);
+  box-shadow: var(--shade);
+  font-size: 15px;
+}
+.mi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 11px;
+  border-radius: 10px;
+}
+.mi:hover,
+.mi:focus-visible {
+  background: var(--well);
+}
+.mi .ck {
+  margin-left: auto;
+}
+.mi small {
+  color: var(--soft);
+  display: block;
+  font-size: 14px;
+}
+.ml {
+  padding: 12px 11px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--faint);
+}
+dialog {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: var(--pop);
+  border-radius: 22px;
+  width: min(500px, calc(100vw - 24px));
+  max-height: calc(100vh - 40px);
+  box-shadow: var(--shade);
+  overflow: auto;
+}
+dialog.w {
+  width: min(880px, calc(100vw - 24px));
+}
+dialog::backdrop {
+  background: rgba(15, 15, 20, 0.42);
+}
+.dg {
+  padding: 24px;
+}
+.dg h2 {
+  font-size: 23px;
+  letter-spacing: -0.025em;
+}
+.dh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.dg .nl {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  font-weight: 600;
+  text-decoration: none;
+}
+img,
+video {
+  max-width: 100%;
+}
+.film {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 14px;
+  background: #18181b;
+}
+/* The world map: a mask, so its colour follows the theme and the 98 KB of dots
+   stay out of the JavaScript. */
+.land {
+  aspect-ratio: 1000/389;
+  -webkit-mask: url('/world.svg') center / 100% 100% no-repeat;
+  mask: url('/world.svg') center / 100% 100% no-repeat;
+}
+.dg .kv {
+  margin: 18px 0 10px;
+}
+.btn.full {
+  width: 100%;
+  margin-top: 14px;
+}

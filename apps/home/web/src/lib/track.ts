@@ -13,6 +13,8 @@ export const EVENTS = {
   CTA_DEPLOY: 'cta_deploy',
   /** The product film was opened. */
   FILM_PLAY: 'film_play',
+  /** The product film was watched to its end. */
+  FILM_END: 'film_end',
   /** A landing section scrolled into view; props.section = its id. */
   SECTION_VIEW: 'section_view',
   /** The contact dialog opened; props.from = nav | section | footer. */

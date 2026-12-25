@@ -18,6 +18,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
+import { Route as DocsTopicRouteImport } from './routes/docs.$topic'
 import { Route as DocsInstallSlugRouteImport } from './routes/docs.install.$slug'
 
 const UpdateRoute = UpdateRouteImport.update({
@@ -65,6 +66,11 @@ const GuidesSlugRoute = GuidesSlugRouteImport.update({
   path: '/guides/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsTopicRoute = DocsTopicRouteImport.update({
+  id: '/$topic',
+  path: '/$topic',
+  getParentRoute: () => DocsRoute,
+} as any)
 const DocsInstallSlugRoute = DocsInstallSlugRouteImport.update({
   id: '/install/$slug',
   path: '/install/$slug',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/destroy': typeof DestroyRoute
   '/docs': typeof DocsRouteWithChildren
   '/update': typeof UpdateRoute
+  '/docs/$topic': typeof DocsTopicRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/docs/': typeof DocsIndexRoute
   '/guides/': typeof GuidesIndexRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/deploy': typeof DeployRoute
   '/destroy': typeof DestroyRoute
   '/update': typeof UpdateRoute
+  '/docs/$topic': typeof DocsTopicRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/docs': typeof DocsIndexRoute
   '/guides': typeof GuidesIndexRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/destroy': typeof DestroyRoute
   '/docs': typeof DocsRouteWithChildren
   '/update': typeof UpdateRoute
+  '/docs/$topic': typeof DocsTopicRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/docs/': typeof DocsIndexRoute
   '/guides/': typeof GuidesIndexRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/destroy'
     | '/docs'
     | '/update'
+    | '/docs/$topic'
     | '/guides/$slug'
     | '/docs/'
     | '/guides/'
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/deploy'
     | '/destroy'
     | '/update'
+    | '/docs/$topic'
     | '/guides/$slug'
     | '/docs'
     | '/guides'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/destroy'
     | '/docs'
     | '/update'
+    | '/docs/$topic'
     | '/guides/$slug'
     | '/docs/'
     | '/guides/'
@@ -221,6 +233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/$topic': {
+      id: '/docs/$topic'
+      path: '/$topic'
+      fullPath: '/docs/$topic'
+      preLoaderRoute: typeof DocsTopicRouteImport
+      parentRoute: typeof DocsRoute
+    }
     '/docs/install/$slug': {
       id: '/docs/install/$slug'
       path: '/install/$slug'
@@ -232,11 +251,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface DocsRouteChildren {
+  DocsTopicRoute: typeof DocsTopicRoute
   DocsIndexRoute: typeof DocsIndexRoute
   DocsInstallSlugRoute: typeof DocsInstallSlugRoute
 }
 
 const DocsRouteChildren: DocsRouteChildren = {
+  DocsTopicRoute: DocsTopicRoute,
   DocsIndexRoute: DocsIndexRoute,
   DocsInstallSlugRoute: DocsInstallSlugRoute,
 }

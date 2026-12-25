@@ -6,6 +6,8 @@ ships separately and is not listed here.
 
 ## Unreleased
 
+## 0.1.50 - 2026-12-25
+
 ### Added
 
 - Dark theme. It follows your device, or pick one in the account menu.

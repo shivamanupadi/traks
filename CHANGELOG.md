@@ -6,6 +6,10 @@ ships separately and is not listed here.
 
 ## Unreleased
 
+### Changed
+
+- The dashboard pre-warm cron reads its saved list of viewed sites only when a cache window has just started, not every minute, so an idle instance does far fewer KV operations.
+
 ## 0.1.50 - 2026-12-25
 
 ### Added

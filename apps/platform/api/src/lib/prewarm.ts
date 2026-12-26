@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import { isPreset, type Period } from '@traks/shared';
+import { isPreset, PERIODS, type Period } from '@traks/shared';
 import type { Bindings, Variables } from '../types';
 import { cacheTtlSeconds } from './cache-ttl';
 
@@ -30,6 +30,8 @@ export function getInternalToken(): string {
 export const INTERNAL_HEADER = 'x-traks-internal';
 
 const KV_PREFIX = 'warm:';
+/** Warm records read from KV at once. */
+const KV_READ_CONCURRENCY = 6;
 const DEFAULT_HOURS = 2;
 const ALWAYS: Period[] = ['7d', '30d'];
 /** Periods the DO hot path serves - never worth warming. 'yesterday' was
@@ -37,6 +39,8 @@ const ALWAYS: Period[] = ['7d', '30d'];
  *  (the DO only answers 'today'), so excluding it left it the one cold period
  *  that was never warmed - every view past a bucket roll paid a live scan. */
 const HOT: ReadonlySet<string> = new Set(['today']);
+/** Every period the cron can warm. */
+const WARMABLE = PERIODS.filter(p => !HOT.has(p));
 const FILTER_KEYS = [
   'page',
   'source',
@@ -124,13 +128,25 @@ export async function runPrewarm(
 ): Promise<void> {
   if (prewarmHours(env) === 0) return;
   const now = Date.now();
+  // Most cron ticks fall inside a bucket, where nothing can be warmed: skip
+  // the KV list and the per-site reads altogether.
+  if (!WARMABLE.some(period => bucketJustStarted(period, now))) return;
   const list = await env.R2SQL_CACHE.list({ prefix: KV_PREFIX, limit: 1000 }).catch(() => null);
   if (!list) return;
 
   const jobs: Promise<unknown>[] = [];
-  for (const { name } of list.keys) {
-    const siteId = name.slice(KV_PREFIX.length);
-    const rec = await env.R2SQL_CACHE.get<WarmRecord>(name, 'json').catch(() => null);
+  const records: { siteId: string; rec: WarmRecord | null }[] = [];
+  for (let i = 0; i < list.keys.length; i += KV_READ_CONCURRENCY) {
+    records.push(
+      ...(await Promise.all(
+        list.keys.slice(i, i + KV_READ_CONCURRENCY).map(async ({ name }) => ({
+          siteId: name.slice(KV_PREFIX.length),
+          rec: await env.R2SQL_CACHE.get<WarmRecord>(name, 'json').catch(() => null),
+        }))
+      ))
+    );
+  }
+  for (const { siteId, rec } of records) {
     const periods = new Set<Period>([...(rec?.periods ?? []), ...ALWAYS]);
     for (const period of periods) {
       if (HOT.has(period) || !bucketJustStarted(period, now)) continue;
